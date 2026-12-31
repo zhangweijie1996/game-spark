@@ -26,8 +26,15 @@ import {
   equip,
   trainPet,
 } from './jianghu.js'
+import { firstTrialLesson } from './tutorial.js'
 import atlas from '../assets/world.webp'
 import encounter from '../assets/dragon.webp'
+import sentinel from '../assets/sentinel.webp'
+import opponents from '../assets/trials.webp'
+import crane from '../assets/crane.webp'
+import homecoming from '../assets/return.webp'
+import stories from '../assets/tales.webp'
+import frontiers from '../assets/frontiers.webp'
 import {
   newGame,
   readSave,
@@ -68,6 +75,7 @@ import {
 import {
   escapeHTML as esc,
   ui as t,
+  tutorial as guide,
   people,
   v4 as v,
   places,
@@ -83,6 +91,7 @@ import {
   tales,
 } from './copy.js'
 import { icon } from './icons.js'
+import { stageDuel } from './combat.js'
 import { animateMountain } from './mountain.js'
 import mountain from '../assets/mountain.webp'
 import portraits from '../assets/disciples.webp'
@@ -106,7 +115,10 @@ let s = newGame(),
   result,
   recap,
   imported
-let toastClock, audio, battleClock
+let toastClock, audio, playback
+const guideKey = key + '.hideTutorial'
+let hideTutorial = false,
+  lesson
 try {
   const raw = localStorage.getItem(key) ?? localStorage.getItem('sect-master.v1')
   if (raw) {
@@ -116,6 +128,7 @@ try {
       unreadable = true
     }
   }
+  hideTutorial = localStorage.getItem(guideKey) === '1'
 } catch {
   storageError = true
 }
@@ -131,6 +144,9 @@ let locationId = 6,
   report
 document.documentElement.style.setProperty('--atlas', `url("${atlas}")`)
 document.documentElement.style.setProperty('--encounter', `url("${encounter}")`)
+for (const [key, url] of Object.entries({ sentinel, opponents, crane, homecoming, stories, frontiers })) {
+  document.documentElement.style.setProperty('--' + key, `url("${url}")`)
+}
 hills.onerror = () => offerReload(mountain)
 hills.src = mountain
 document.documentElement.style.setProperty('--faces', `url("${portraits}")`)
@@ -161,6 +177,28 @@ const amounts = (values, sign = true) =>
 const button = (act, label, style = '', disabled = false) =>
   `<button type="button" data-act="${act}" class="${style}" ${disabled ? 'disabled' : ''}>${label}</button>`
 const cost = (k, v) => `<span class="cost ${s[k] < v ? 'poor' : ''}">${icon(k)}${v}</span>`
+// Inset each sprite by one percent so the neighbouring illustration cannot bleed into the frame.
+function panel(i, columns, rows) {
+  const offset = (n, count) => (n * 102 + 1) / (count * 1.02 - 1)
+  return `background-size:${columns * 102}% ${rows * 102}%;background-position:${offset(i % columns, columns)}% ${offset(Math.floor(i / columns), rows)}%`
+}
+function opponent(stage, place) {
+  if (place !== undefined && place !== 4) {
+    return `<div class="encounter-art frontier" aria-hidden="true" style="${panel(place, 3, 2)};--offset:${place < 3 ? '3%' : '83%'}"></div>`
+  }
+  return `<div class="encounter-art ${stage === 0 ? 'guardian' : stage === undefined ? 'dragon' : 'opponent'}" aria-hidden="true" style="${stage ? panel(stage - 1, 3, 3) : ''}"></div>`
+}
+function vista(place) {
+  const [x, y] = {
+    hall: [54, 13],
+    garden: [24, 70],
+    furnace: [81, 31],
+    library: [23, 30],
+    gate: [75, 65],
+    arena: [49, 49],
+  }[place]
+  return `<span aria-hidden="true" class="vista" style="--x:${x}%;--y:${y}%"></span>`
+}
 function filtered() {
   const student = mode === 'teacher' ? s.roster.find((d) => d.id === selected) : null
   const list = s.roster.filter((d) => {
@@ -221,6 +259,22 @@ function chime(success = false) {
     o.stop(when + 1.1)
   })
 }
+
+function impact(counter) {
+  if (s.muted || !audio) return
+  const when = audio.currentTime
+  const osc = audio.createOscillator()
+  const gain = audio.createGain()
+  osc.type = 'triangle'
+  osc.frequency.setValueAtTime(counter ? 220 : 1320, when)
+  osc.frequency.exponentialRampToValueAtTime(counter ? 48 : 330, when + 0.13)
+  gain.gain.setValueAtTime(0.001, when)
+  gain.gain.exponentialRampToValueAtTime(counter ? 0.115 : 0.06, when + 0.009)
+  gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.31)
+  osc.connect(gain).connect(audio.destination)
+  osc.start(when)
+  osc.stop(when + 0.32)
+}
 function render() {
   if (!s.roster.some((d) => d.id === selected)) selected = s.roster[0].id
   const power = partyPower(s, s.party),
@@ -237,21 +291,26 @@ function render() {
       return `<button data-act="${k}" class="marker ${dot ? 'dot' : ''}" style="left:${x}%;top:${y}%" aria-label="${names[k]} ${tier(s.level[k])}"><span>${names[k]}</span><small>${s.level[k]}</small></button>`
     })
     .join('')
+
+  lesson = firstTrialLesson(s)
+  const tutoring = lesson && !hideTutorial && !unreadable
+  hud.classList.toggle('tutoring', Boolean(tutoring))
   const hudTeam = s.roster.slice(0, 4)
   hud.innerHTML = `
     <header>
       ${button('hall', `<i class="crest">${icon('crest')}</i><span><strong>${title()}</strong><small>${date(s.month)} <b>${season(s.month)}</b></small></span>`, 'brand')}
       <button class="resources" data-act="stats" aria-label="${t.info}">${resources.map((k) => `<span>${icon(k)}<span>${item[k]}</span><b>${v.shortAmount(s[k])}</b></span>`).join('')}</button>
-      <aside>${[
-        ['help', 'help'],
-        ['sound', s.muted ? 'mute' : 'sound'],
-        ['settings', 'settings'],
-      ]
-        .map(
-          ([act, ic]) =>
-            `<button class="circle" data-act="${act}" aria-label="${act === 'sound' ? (s.muted ? t.sound : t.mute) : t[act]}">${icon(ic)}</button>`
-        )
-        .join('')}</aside>
+      <aside>
+        <button class="circle handbook" data-act="help" aria-label="${guide.heading}">${icon('help')}<b>${guide.label}</b></button>
+        ${[
+          ['sound', s.muted ? 'mute' : 'sound'],
+          ['settings', 'settings'],
+        ]
+          .map(
+            ([act, ic]) =>
+              `<button class="circle" data-act="${act}" aria-label="${act === 'sound' ? (s.muted ? t.sound : t.mute) : t[act]}">${icon(ic)}</button>`
+          )
+          .join('')}</aside>
     </header>
     <button class="quest" data-act="journey">
       <small>${icon('star')}${t.progress} <i>${s.stage}/10</i></small>
@@ -269,9 +328,33 @@ function render() {
       <p>${s.pending !== null ? tales[s.pending][0] : esc(s.log[0]?.split('    ').at(-1) ?? t.welcome)}</p>
     </button>
     <nav aria-label="${t.nav}">${nav.map((k) => button(k, `<span>${icon(k)}</span>${names[k]}`, (k === 'world' && s.assault !== null) || (k === 'journey' && !complete && power >= required && s.month !== s.lastTrial) ? 'dot' : '')).join('')}</nav>
-    <button class="turn" data-act="next"><span>${icon(s.pending !== null ? 'event' : 'next')}<b>${s.pending !== null ? t.act + t.event : t.finish}</b></span></button>
+    <button class="turn" data-act="next"><span>${icon(s.pending !== null ? 'event' : 'next')}<b>${s.pending !== null ? t.handleEvent : t.finish}</b></span></button>
+
+    ${
+      tutoring
+        ? `<section class="coach" aria-label="${guide.heading}" aria-live="polite">
+      <span class="guide-crane" aria-hidden="true"></span>
+      <div class="lesson-copy">
+        <div class="lesson-title">${button('help', guide.step(lesson.step) + icon('more'))}${button('guideOff', guide.skip, 'skip-guide')}</div>
+        <p id="lessonText">${guide.hint[lesson.kind](lesson)}</p>
+        ${lesson.route !== 'next' ? button('guideGo', guide.go[lesson.route] ?? guide.go.person(lesson.name), 'go-guide') : ''}
+      </div>
+    </section>`
+        : ''
+    }
     <div class="swipe">‹　${t.pan}　›</div>
     ${storageError || unreadable ? button('settings', unreadable ? t.invalid : t.storage, 'storage') : ''}`
+  if (tutoring) {
+    const aim =
+      lesson.route === 'journey'
+        ? 'nav [data-act="journey"]'
+        : lesson.route === 'event'
+          ? '.turn'
+          : `[data-act="${lesson.route}"]`
+    const target = hud.querySelector(aim) ?? hud.querySelector('.go-guide')
+    target.classList.add('guide-target')
+    target.setAttribute('aria-describedby', 'lessonText')
+  }
 }
 function members(active) {
   return `<div class="members">${s.roster
@@ -288,7 +371,9 @@ function omenPanel() {
    <div class="actions">${button('omen:keep', v.extend, 'primary', d.extension >= 30)}${button('omen:share', v.share(2 + zone))}</div></div>`
 }
 function show(route, keepScroll = false) {
-  clearTimeout(battleClock)
+  playback?.stop()
+  playback = undefined
+  let captions
   const old = keepScroll ? sheet.querySelector('.body')?.scrollTop : 0
   screen = route
   sheet.dataset.view = route
@@ -369,7 +454,7 @@ function show(route, keepScroll = false) {
         .map((k) =>
           button(
             k,
-            `${icon(k)}<span class="grow"><b>${names[k]} · ${tier(s.level[k])}</b><small>${places[k][1]}</small></span>${s.level[k] === siteCap[k] ? t.top : cost('jade', price(s, k))}${icon('more')}`,
+            `${vista(k)}<span class="grow"><b>${names[k]} · ${tier(s.level[k])}</b><small>${places[k][1]}</small></span>${s.level[k] === siteCap[k] ? t.top : cost('jade', price(s, k))}${icon('more')}`,
             'row'
           )
         )
@@ -381,7 +466,7 @@ function show(route, keepScroll = false) {
       amount = Math.floor(s.herb / brewCost(s))
     heading = names[route]
     back = 'build'
-    content = `<div class="line"><h3>${tier(l)}</h3>${button('upgrade:' + route, max ? t.fullLevel : t.upgrade + ' ' + cost('jade', price(s, route)), 'primary', max || price(s, route) > s.jade)}</div><p>${places[route][1]}</p><hr>`
+    content = `<div class="place-head">${vista(route)}<div><div class="line"><h3>${tier(l)}</h3>${button('upgrade:' + route, max ? t.fullLevel : t.upgrade + ' ' + cost('jade', price(s, route)), 'primary', max || price(s, route) > s.jade)}</div><p>${places[route][1]}</p></div></div><hr>`
     if (route === 'hall') {
       content +=
         (!max ? `<p>${v.nextCap(capacity({ ...s, level: { hall: l + 1 } }))}</p>` : '') +
@@ -451,10 +536,15 @@ function show(route, keepScroll = false) {
         locked = s.lastTrial === s.month
       content +=
         s.stage < 10
-          ? `<div class="line"><h3>${t.stage(s.stage)} · ${trials[s.stage]}</h3><b>${enemies[s.stage]}　${target(s)}</b></div>`
+          ? `<div class="challenge">${opponent(s.stage)}<div><small>${t.stage(s.stage)}</small><h3>${trials[s.stage]}</h3><b>${enemies[s.stage]}　${target(s)}</b></div></div>`
           : ''
       content += `
-      <div class="formation">${s.party.map((who, i) => button('slot:' + i, face(who) + `<span>${nameOf(who)}<small>${t.formation[i]}</small></span>`, i === slot ? 'on' : '')).join('')}</div>
+      <div class="formation">${s.party.map((who, i) => button('slot:' + i, face(who) + `<span>${nameOf(who)}<small>${t.formation[i]}</small></span>`, i === slot ? 'on' : '')).join('')}</div>`
+      if (s.stage < 10)
+        content += `<div class="line"><b>${t.strength(power, target(s))}</b><em>${locked ? t.old : win ? t.ready : t.winGoal(target(s) - power)}</em></div>
+      <div class="bar"><i style="width:${Math.min(100, (100 * power) / target(s))}%"></i></div>
+      <p>${!win && !(lesson && !hideTutorial) ? (s.stage === 0 && s.month === 0 ? t.opening : s.stage === 9 ? t.finalHint : t.early) : ''}</p><div class="actions">${button('library', t.learn)}${button('arena', t.smith)}${button('fight', t.battle, 'primary', locked)}</div>`
+      content += `
       <p>${t.rules}</p><div class="members">${s.roster
         .slice(0, 8)
         .map((m) =>
@@ -467,10 +557,6 @@ function show(route, keepScroll = false) {
         .join('')}</div>
 
       <div class="actions">${button('list:party', v.pick)}${button('world', v.atlas)}</div>`
-      if (s.stage < 10)
-        content += `<div class="line"><b>${t.strength(power, target(s))}</b><em>${locked ? t.old : win ? t.ready : t.winGoal(target(s) - power)}</em></div>
-      <div class="bar"><i style="width:${Math.min(100, (100 * power) / target(s))}%"></i></div>
-      <p>${!win ? (s.stage === 0 ? t.opening : s.stage === 9 ? t.finalHint : t.early) : ''}</p><div class="actions">${button('library', t.learn)}${button('arena', t.smith)}${button('fight', t.battle, 'primary', locked)}</div>`
     }
   } else if (route === 'world') {
     heading = v.atlas
@@ -582,18 +668,29 @@ function show(route, keepScroll = false) {
       : result.won
         ? t.win
         : t.lose
+    captions = t.exchange(s.party.map(nameOf), foe, result.won)
     content =
-      `<div class="duel ${result.won ? 'won' : 'lost'} ${route === 'battle' ? 'running' : ''}"><div class="allies"><span class="hp"></span>${s.party.map(face).join('')}<strong>${title()} · ${result.power}</strong></div>
-      <i>${icon('journey')}</i><div class="foe"><span class="hp"></span>${icon('crest')}<strong>${foe} · ${result.difficulty}</strong></div></div>` +
+      `<div class="duel">
+      ${opponent(result.stage, result.place)}
+      <canvas width="960" height="540" aria-hidden="true"></canvas>
+      <span class="move-name" aria-hidden="true"></span>
+      <div class="allies"><span class="hp"></span><strong>${title()} · ${result.power}</strong></div>
+      <div class="foe"><span class="hp"></span><strong>${foe} · ${result.difficulty}</strong></div></div>` +
       (route === 'battle'
         ? `<div class="actions">${button('fast', t.fast)}${button('result', t.skip)}</div>`
         : `<h3>${conclusion}</h3><p>${amounts(result.reward)}</p><p>${outside ? v.used : s.stage === 10 ? t.last : result.won ? t.old : t.early}</p>${outside ? button('world', v.closeMap) : ''}${button('close', t.done, 'primary')}`)
+
+    if (result.gather) {
+      content = `<div class="expedition"><span aria-hidden="true" class="frontier" style="${panel(4, 3, 2)}"></span>
+      <div><h3>${conclusion}</h3><div class="yield">${amounts(result.reward)}</div><p>${v.used}</p></div></div>
+      <div class="actions">${button('world', v.closeMap)}${button('close', t.done, 'primary')}</div>`
+    }
+    if (route === 'result' && !outside && result.won && result.stage === 0 && !hideTutorial) {
+      content = `${s.party.every((id) => id < 3) ? '<div class="welcome-art triumphant" aria-hidden="true"></div>' : ''}<div class="graduation"><h3>${guide.success}</h3><div class="yield">${amounts(result.reward)}</div></div>
+        <p>${guide.nextGoal}</p><div class="actions">${button('gate', t.recruitNow)}${button('world', v.atlas)}${button('close', t.done, 'primary')}</div>`
+    }
     if (route === 'result' && outside && s.omen)
       content = `<h3>${conclusion}</h3><p>${amounts(result.reward)}</p>${omenPanel()}<div class="actions">${button('world', v.closeMap)}${button('close', t.done)}</div>`
-    if (route === 'battle')
-      battleClock = setTimeout(() => {
-        if (sheet.open && screen === 'battle') show('result')
-      }, 3000)
   } else if (route === 'summary' || route === 'event') {
     const ev = s.pending
     heading = ev === null ? t.summary : t.event
@@ -615,7 +712,7 @@ function show(route, keepScroll = false) {
     if (ev !== null) {
       const tale = tales[ev]
       content +=
-        `<div class="tale"><h3>${tale[0]}</h3><p>${tale[1]}</p></div>` +
+        `<div class="tale illustrated"><span aria-hidden="true" style="${panel(ev, 4, 2)}"></span><div><h3>${tale[0]}</h3><p>${tale[1]}</p></div></div>` +
         choices[ev]
           .map((delta, i) =>
             button(
@@ -641,10 +738,19 @@ function show(route, keepScroll = false) {
         )
         .join('')
   } else if (route === 'help') {
-    content =
-      `<h3>${t.sectTitle} · ${v.era}</h3>` +
-      t.tutorials.map((line, i) => `<div class="row"><em>0${i + 1}</em><span>${line}</span></div>`).join('') +
-      button('close', t.done, 'primary')
+    const live = lesson && !unreadable
+    content = `<div class="welcome-art" aria-hidden="true"></div>
+     <div class="manual-head"><div><h3>${s.stage > 0 ? guide.cleared : guide.first}</h3><p>${guide.goal}</p></div></div>
+    ${
+      live
+        ? `<div class="manual-now"><b>${guide.hint[lesson.kind](lesson)}</b>
+      <div class="actions">${button('guideOn', hideTutorial ? guide.enable : guide.resume, 'primary')}${hideTutorial ? '' : button('guideOff', guide.skip)}</div></div>`
+        : `<p>${unreadable ? t.invalid : guide.after}</p>`
+    }
+    <ol class="lessons">${guide.steps.map(([label, tip], i) => `<li ${live && lesson.step === i + 1 ? 'aria-current="step"' : ''}><span>${i + 1}</span><div><b>${label}</b><p>${tip}</p></div></li>`).join('')}</ol>
+    <h3>${guide.more}</h3>
+    ${guide.tips.map(([label, tip]) => `<details><summary>${label}</summary><p>${tip}</p></details>`).join('')}
+    ${button('close', t.done, 'primary')}`
   } else if (route === 'settings') {
     content = `<div class="line"><label for="sectName">${t.yourName}</label><input id="sectName" value="${title()}" maxlength="6">${button('rename', t.rename)}</div>
      <div class="actions">${button('sound', s.muted ? t.sound : t.mute)}${button('motion', s.reduced ? t.normal : t.quiet)}${button('help', t.help)}</div>
@@ -658,14 +764,67 @@ function show(route, keepScroll = false) {
     back = 'settings'
     content = `<h3>${route === 'load' ? esc(imported.title || t.sect) + ' · ' + date(imported.month) : t.reset}</h3><p>${t.warning}</p><div class="actions">${button('settings', t.cancel)}${button('replace:' + route, t.confirm, 'danger')}</div>`
   }
+
+  let instruction = '',
+    focus = ''
+  if (lesson && !hideTutorial && !unreadable) {
+    const current =
+      route === 'person' ? 'person:' + id : route === 'summary' && s.pending !== null ? 'event' : route
+    const inPlace = current === lesson.route
+    const guideHere =
+      inPlace ||
+      ['journey', 'summary', 'furnace', 'person'].includes(route) ||
+      (route === 'result' && result.stage === 0 && !result.won)
+    if (guideHere) {
+      if (inPlace) focus = lesson.focus
+      else if (lesson.route === 'next' && (route === 'result' || route === 'summary')) focus = 'close'
+      const tip = (inPlace ? guide.inside[lesson.kind] : guide.detour[lesson.kind]) ?? guide.hint[lesson.kind]
+      instruction = `<div class="lesson-note" role="status"><span class="guide-crane" aria-hidden="true"></span><div><b>${guide.step(lesson.step)}</b><span id="stepTip">${tip(lesson)}</span></div>
+        ${inPlace || (lesson.route === 'next' && (route === 'result' || route === 'summary')) ? '' : button('guideGo', guide.go[lesson.route] ?? guide.go.person(lesson.name), 'go-guide')}
+      </div>`
+    }
+  }
   if (notice.parentElement === sheet) document.body.append(notice)
+  notice.classList.remove('show')
   sheet.innerHTML = `<div class="inner">
     <div class="head">${back ? `<button class="subtle" data-act="${back}" aria-label="${t.back}">${icon('back')}</button>` : icon(symbol)}<h2 id="heading">${heading}</h2><button class="subtle" data-act="close" aria-label="${t.close}">${icon('close')}</button></div>
+    ${instruction}
     <section class="body">${content}</section>
     <footer>${resources.map((k) => `<span class="cost">${icon(k)}${v.shortAmount(s[k])}</span>`).join('')}</footer></div>`
   if (!sheet.open) sheet.showModal()
-  sheet.querySelector('.body').scrollTop = old || 0
-  sheet.querySelector('.members .on')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  const duel = sheet.querySelector('.duel')
+  if (duel) {
+    const finish =
+      route === 'battle'
+        ? () => {
+            if (sheet.open && screen === 'battle') {
+              if (result.won) chime(true)
+              show('result')
+            }
+          }
+        : null
+    playback = stageDuel(duel, s.party, result, captions, impact, finish)
+  }
+  const pageBody = sheet.querySelector('.body')
+  pageBody.scrollTop = old || 0
+  const activeMember = sheet.querySelector('.members .on')
+  // Center the selected thumbnail horizontally without moving the whole dialog.
+  if (activeMember) {
+    const rail = activeMember.parentElement
+    const chosen = activeMember.getBoundingClientRect()
+    rail.scrollLeft += chosen.left - rail.getBoundingClientRect().left + (chosen.width - rail.clientWidth) / 2
+  }
+  if (focus) {
+    const aim = sheet.querySelector(`.body [data-act="${focus}"]:not(:disabled)`)
+    if (aim) {
+      aim.classList.add('guide-target')
+      aim.setAttribute('aria-describedby', 'stepTip')
+      const bounds = aim.getBoundingClientRect()
+      const frame = pageBody.getBoundingClientRect()
+      if (bounds.bottom > frame.bottom - 9) pageBody.scrollTop += bounds.bottom - frame.bottom + 9
+      else if (bounds.top < frame.top + 9) pageBody.scrollTop += bounds.top - frame.top - 9
+    }
+  }
 }
 
 function feedback(text, route = screen) {
@@ -698,6 +857,30 @@ document.addEventListener('click', (event) => {
     name = nameOf(selected)
   if (act !== 'sound') chime()
   switch (act) {
+    case 'guideOff':
+    case 'guideOn':
+    case 'guideGo': {
+      if (!lesson) break
+      if (act !== 'guideGo') {
+        hideTutorial = act === 'guideOff'
+        try {
+          localStorage.setItem(guideKey, hideTutorial ? '1' : '0')
+        } catch {
+          // The choice still applies until this tab is reloaded.
+        }
+        render()
+      }
+      if (hideTutorial || lesson.route === 'next') {
+        if (sheet.open) sheet.close()
+        if (hideTutorial) toast(guide.skipped)
+        else hud.querySelector('.turn').focus({ preventScroll: true })
+      } else if (lesson.route.startsWith('person:')) {
+        selected = lesson.id
+        mode = ''
+        show('person')
+      } else show(lesson.route)
+      break
+    }
     case 'bulk':
       bulk = !bulk
       show('roster')
@@ -919,25 +1102,27 @@ document.addEventListener('click', (event) => {
       break
     case 'advance':
     case 'steady': {
+      const before = strength(d)
       const ok = advance(s, d, act === 'steady')
       if (ok === null) break
-      feedback(ok ? t.rise(name, realm(d)) : t.fail(name))
-      if (ok) {
-        chime(true)
-        if (!document.body.classList.contains('still'))
-          sheet.querySelector('.profile').animate(
-            [
-              { filter: 'brightness(2.8)', transform: 'scale(.9)' },
-              { filter: 'brightness(1)', transform: 'scale(1)' },
-            ],
-            { duration: 900 }
-          )
+      if (!ok) {
+        feedback(t.fail(name))
+        break
       }
+      chime(true)
+      save(t.rise(name, realm(d)))
+      show('person')
+      const power = strength(d)
+      sheet.querySelector('.profile').outerHTML = `<div class="breakthrough" role="status">
+        <div class="mandala"><i></i><i></i><i></i>${face(d.id)}</div>
+        <div><b>${t.rise(name, realm(d))}</b><span>${t.power}　${before} → ${power} <strong>+${power - before}</strong></span></div>
+      </div>`
       break
     }
     case 'upgrade': {
       if (!upgrade(s, arg)) break
       feedback(t.elevated(names[arg], tier(s.level[arg])))
+      sheet.querySelector('.vista').classList.add('finished')
       break
     }
     case 'learn': {
@@ -951,7 +1136,10 @@ document.addEventListener('click', (event) => {
       break
     }
     case 'brew':
-      if (brew(s, n)) feedback(t.cooked(n))
+      if (brew(s, n)) {
+        feedback(t.cooked(n))
+        sheet.querySelector('.formula').classList.add('finished')
+      }
       break
     case 'appoint':
       if (d.rank >= 3 && s.master !== selected) {
@@ -970,9 +1158,7 @@ document.addEventListener('click', (event) => {
       show(s.reduced || shortMotion.matches ? 'result' : 'battle')
       break
     case 'fast':
-      clearTimeout(battleClock)
-      for (const a of sheet.getAnimations({ subtree: true })) a.playbackRate = 3
-      battleClock = setTimeout(() => show('result'), 640)
+      playback.speedUp()
       control.disabled = true
       break
     case 'rename': {
@@ -1026,7 +1212,9 @@ sheet.addEventListener('click', (e) => {
   if (e.target === sheet) sheet.close()
 })
 sheet.addEventListener('close', () => {
-  clearTimeout(battleClock)
+  if (sheet.open) return
+  playback?.stop()
+  playback = undefined
   screen = ''
   document.body.append(notice)
 })

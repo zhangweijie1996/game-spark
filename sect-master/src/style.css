@@ -1062,69 +1062,6 @@ input {
   font-size: 14px;
   background: #f5e7c4;
 }
-.duel {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  position: relative;
-  border-radius: 7px;
-  overflow: hidden;
-  margin-bottom: 12px;
-  height: 195px;
-  background:
-    linear-gradient(#092b3580, #042a2dd9),
-    var(--scene) center/cover;
-  color: #fff8e2;
-  text-align: center;
-}
-.duel .face {
-  width: 46px;
-  margin: 2px -4px;
-}
-.duel strong {
-  display: block;
-  font: bold 15px/2.2 var(--serif);
-}
-.foe > .ico {
-  width: 53px;
-  height: 53px;
-  stroke: #ffac81;
-}
-.duel > i {
-  color: #ffe6a4;
-  font-size: 30px;
-}
-.duel.running > i {
-  animation: slash 0.66s infinite;
-}
-.duel.running .allies {
-  animation: attack 1s infinite;
-}
-.duel.running .foe {
-  animation: attack 1s 0.5s infinite reverse;
-  direction: rtl;
-}
-@keyframes attack {
-  40% {
-    transform: translateX(12%);
-    filter: brightness(1.7);
-  }
-  65% {
-    transform: translateX(-6%);
-  }
-}
-@keyframes slash {
-  0% {
-    transform: scale(0.2) rotate(-60deg);
-  }
-  70% {
-    transform: scale(1.65);
-    filter: drop-shadow(0 0 16px gold);
-  }
-  100% {
-    opacity: 0;
-  }
-}
 #notice {
   position: fixed;
   left: 50%;
@@ -1594,12 +1531,6 @@ dialog #notice {
     flex-direction: column;
     gap: 3px;
     align-items: start;
-  }
-  .duel .face {
-    width: 32px;
-  }
-  .duel strong {
-    font-size: 13px;
   }
   footer {
     font-size: 13px;

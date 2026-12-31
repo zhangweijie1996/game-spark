@@ -5,7 +5,7 @@ import { page, escapeHTML } from './src/copy.js'
 
 await buildGame({
   build,
-  styles: ['style', 'era'],
+  styles: ['style', 'era', 'studio'],
   page,
   escapeHTML,
   texture: (file) => {

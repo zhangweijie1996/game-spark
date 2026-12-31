@@ -977,6 +977,30 @@
     "alpha": false,
     "rgbaSha256": "dd269b9b291ff6db291cee9f8298439e45a87b043b95ff60f023570f9b71c88e"
   },
+  "sect-master/assets/disciples.webp": {
+    "width": 1254,
+    "height": 1254,
+    "alpha": false,
+    "rgbaSha256": "19691bebc0c6b2526644aa29ef3742764e5031e71beef94f3052a1445fd6590d"
+  },
+  "sect-master/assets/dragon.webp": {
+    "width": 1672,
+    "height": 941,
+    "alpha": false,
+    "rgbaSha256": "39c47593cffd129769351e2698521acfaf9f384722d121fdd445f76b454c5b8b"
+  },
+  "sect-master/assets/mountain.webp": {
+    "width": 1672,
+    "height": 941,
+    "alpha": false,
+    "rgbaSha256": "002e63d6ac3fbbb0cd2046209b9e8a48b6ad1ef9f8bee6b675c82afab068c7c3"
+  },
+  "sect-master/assets/world.webp": {
+    "width": 1672,
+    "height": 941,
+    "alpha": false,
+    "rgbaSha256": "f946d5ea208dfa3fcbf2caafe917d9653290bc1bf4aa4d148c94734ca73ca271"
+  },
   "sky-salvo/assets/abyss.webp": {
     "width": 1536,
     "height": 1024,

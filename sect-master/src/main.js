@@ -14,6 +14,7 @@ import {
   previewPath,
   confirmPath,
   switchFee,
+  trace,
 } from './lineage.js'
 import {
   opposing,
@@ -22,10 +23,8 @@ import {
   invasion,
   envoy,
   secret,
-  battle,
   resolveOmen,
   construction,
-  equip,
   trainPet,
 } from './jianghu.js'
 import { MenuTrail } from './navigation.js'
@@ -38,13 +37,28 @@ import crane from '../assets/crane.webp'
 import homecoming from '../assets/return.webp'
 import stories from '../assets/tales.webp'
 import frontiers from '../assets/frontiers.webp'
+import artifacts from '../assets/artifacts.webp'
+import { button, face, panel } from './ui.js'
+import { gearOrder, equipped, recipes, smith, choosePiece } from './artifice.js'
+import { gradeOf, leadWith, promoteManual, worldBook } from './manuals.js'
+import {
+  gearLinks,
+  forgeLink,
+  foundry,
+  smithSheet,
+  bookList,
+  manualSheet,
+  studySheet,
+  tacticsLink,
+  tactics,
+  outcome,
+} from './studio.js'
 import {
   newGame,
   readSave,
   jobs,
   buildings,
   resources,
-  skills,
   intake,
   retreat,
   need,
@@ -52,10 +66,8 @@ import {
   price,
   siteCap,
   recruitCost,
-  learnCost,
   upgrade,
   learn,
-  forge,
   brew,
   renown,
   brewCost,
@@ -63,6 +75,8 @@ import {
   chance,
   strength,
   partyPower,
+  formationPower,
+  expedition,
   target,
   monthly,
   harvest,
@@ -84,6 +98,7 @@ import {
   places,
   item,
   books,
+  studio as u,
   jobsText,
   date,
   season,
@@ -118,7 +133,12 @@ let s = newGame(),
   result,
   recap,
   imported,
-  pathChoice
+  pathChoice,
+  smithChoice,
+  studyGrade = false,
+  gearSlot = 'weapon',
+  manualKey = 'sword',
+  worldMatch = false
 let toastClock, audio, playback
 const menus = new MenuTrail()
 const guideKey = key + '.hideTutorial'
@@ -149,7 +169,15 @@ let locationId = 6,
   report
 document.documentElement.style.setProperty('--atlas', `url("${atlas}")`)
 document.documentElement.style.setProperty('--encounter', `url("${encounter}")`)
-for (const [key, url] of Object.entries({ sentinel, opponents, crane, homecoming, stories, frontiers })) {
+for (const [key, url] of Object.entries({
+  sentinel,
+  opponents,
+  crane,
+  homecoming,
+  stories,
+  frontiers,
+  artifacts,
+})) {
   document.documentElement.style.setProperty('--' + key, `url("${url}")`)
 }
 hills.onerror = () => offerReload(mountain)
@@ -168,25 +196,16 @@ const markers = {
   gate: [74, 77],
 }
 const nav = ['roster', 'build', 'world', 'journey', 'history']
-const names = { ...t, ...v, ...Object.fromEntries(buildings.map((k) => [k, places[k][0]])) }
+const names = { ...t, ...v, ...u.routes, ...Object.fromEntries(buildings.map((k) => [k, places[k][0]])) }
 
-const face = (id) => {
-  const i = identity(id).portrait
-  return `<span class="face" style="background-position:${(i % 3) * 50}% ${Math.floor(i / 3) * 50}%"></span>`
-}
 const amounts = (values, sign = true) =>
   Object.entries(values)
     .filter(([, v]) => v)
     .map(([k, v]) => `<span class="amt">${item[k]} ${sign && v > 0 ? '+' : ''}${v}</span>`)
     .join('')
-const button = (act, label, style = '', disabled = false) =>
-  `<button type="button" data-act="${act}" class="${style}" ${disabled ? 'disabled' : ''}>${label}</button>`
+
 const cost = (k, v) => `<span class="cost ${s[k] < v ? 'poor' : ''}">${icon(k)}${v}</span>`
-// Inset each sprite by one percent so the neighbouring illustration cannot bleed into the frame.
-function panel(i, columns, rows) {
-  const offset = (n, count) => (n * 102 + 1) / (count * 1.02 - 1)
-  return `background-size:${columns * 102}% ${rows * 102}%;background-position:${offset(i % columns, columns)}% ${offset(Math.floor(i / columns), rows)}%`
-}
+
 function opponent(stage, place) {
   if (place !== undefined && place !== 4) {
     return `<div class="encounter-art frontier" aria-hidden="true" style="${panel(place, 3, 2)};--offset:${place < 3 ? '3%' : '83%'}"></div>`
@@ -381,7 +400,8 @@ function goBack() {
     sheet.close()
     return
   }
-  ;({ selected, slot, locationId, mode, query, filter, sort, page, bulk } = previous)
+  ;({ selected, slot, gearSlot, manualKey, worldMatch, locationId, mode, query, filter, sort, page, bulk } =
+    previous)
   if (!s.roster.some((d) => d.id === selected)) selected = s.roster[0].id
   show(previous.route, false, previous)
 }
@@ -392,6 +412,8 @@ function show(route, keepScroll = false, restored) {
   let captions
   if (!sheet.open) menus.clear()
   if (route !== 'confirmPath') pathChoice = null
+  if (route !== 'smithOrder') smithChoice = null
+  if (route !== 'manualOrder') studyGrade = false
   const position = {
     top: sheet.querySelector('.body')?.scrollTop ?? 0,
     left: sheet.querySelector('.members')?.scrollLeft ?? 0,
@@ -445,7 +467,7 @@ function show(route, keepScroll = false, restored) {
     content = `<div class="profile">${face(id)}<div><h3>${p[0]} <em>${s.master === id ? t.master : realm(d)}</em></h3>
       <small>${p[1]} · ${v.life(ageOf(s, d), lifespan(d))} · ${p[2]}</small><p>${p[3]}</p><b>${v.posts[d.post]} · ${v.paths[d.path]}${s.heir === id ? ' · ' + v.heir : ''}</b></div></div>
 
-      <div class="quick-actions">${button('library', icon('library') + t.learn)}${button('arena', icon('arena') + t.smith)}${button('relations', v.relations)}${button('arts', v.arts)}</div>
+      <div class="quick-actions">${button('library', icon('library') + t.learn)}${button('foundry:weapon', icon('arena') + (d.gear?.pending ? u.compare : u.smith))}${button('relations', v.relations)}${button('arts', v.arts)}</div>
       <div class="attributes">${[
         [t.mind, mind],
         [t.body, body],
@@ -494,18 +516,11 @@ function show(route, keepScroll = false, restored) {
     if (route === 'library' || route === 'arena') {
       content +=
         members(id) + `<div class="line"><b>${p[0]} · ${realm(d)}</b><span>${t.power} ${strength(d)}</span></div>`
-      if (route === 'library')
-        content +=
-          `<small>${t.bookLvl(l)}</small>` +
-          skills
-            .map((book) => {
-              const n = d.books[book],
-                fee = learnCost(d, book)
-              return `<div class="row"><span class="grow"><b>${books[book][0]} · ${t.book(n)}</b><small>${books[book][1]}</small></span>${button('learn:' + book, n >= l ? (n === 5 ? t.top : t.bookCap) : t.learn + cost('jade', fee), '', n >= l || s.jade < fee)}</div>`
-            })
-            .join('')
+      if (route === 'library') content += bookList(s, d)
       else
-        content += `<div class="row">${icon('arena')}<span class="grow"><b>${t.blade(d.weapon)}</b><small>${t.smithInfo}</small></span>${button('forge', d.weapon === 5 ? t.top : t.refine + cost('jade', (d.weapon + 1) * 75), 'primary', d.weapon === 5 || s.jade < (d.weapon + 1) * 75)}</div><div class="actions">${button('person:' + id, t.duty)}${button('journey', t.stance)}</div>`
+        content +=
+          gearLinks(d) +
+          `<div class="actions">${button('person:' + id, t.duty)}${button('journey', t.stance)}</div>`
     }
     if (route === 'furnace') {
       content += `<div class="formula">${icon('herb')}${brewCost(s)}　→　${icon('pill')}1</div>
@@ -546,10 +561,22 @@ function show(route, keepScroll = false, restored) {
           .join('') +
         `<p>${v.batchTip}</p><div class="actions">${[5, 20, 100].map((n) => button('intake:' + n, v.bulk(n), '', full || s.jade < 25)).join('')}</div>`
     }
+  } else if (route === 'foundry') {
+    content = foundry(s, d, gearSlot)
+  } else if (route === 'smithOrder') {
+    content = smithSheet(s, d, smithChoice)
+  } else if (route === 'manual') {
+    content = manualSheet(s, d, manualKey)
+  } else if (route === 'manualOrder') {
+    if (studyGrade) heading = u.gradePromote
+    content = studySheet(s, d, manualKey, studyGrade)
+  } else if (route === 'tactics') {
+    content = tactics(s, slot, worldMatch ? worldBook(locationId) : undefined)
   } else if (route === 'journey') {
     if (s.stage >= 10) content = `<h3>${t.end}</h3><p>${t.last}</p>` + button('history', t.history)
     {
-      const power = partyPower(s, s.party),
+      const formation = formationPower(s, s.party),
+        power = formation.total,
         win = power >= target(s),
         locked = s.lastTrial === s.month
       content +=
@@ -557,7 +584,7 @@ function show(route, keepScroll = false, restored) {
           ? `<div class="challenge">${opponent(s.stage)}<div><small>${t.stage(s.stage)}</small><h3>${trials[s.stage]}</h3><b>${enemies[s.stage]}　${target(s)}</b></div></div>`
           : ''
       content += `
-      <div class="formation">${s.party.map((who, i) => button('slot:' + i, face(who) + `<span>${nameOf(who)}<small>${t.formation[i]}</small></span>`, i === slot ? 'on' : '')).join('')}</div>`
+      <div class="formation">${s.party.map((who, i) => button('slot:' + i, face(who) + `<span>${nameOf(who)}<small>${t.formation[i]}</small></span>`, i === slot ? 'on' : '')).join('')}</div>${tacticsLink(formation)}`
       if (s.stage < 10)
         content += `<div class="line"><b>${t.strength(power, target(s))}</b><em>${locked ? t.old : win ? t.ready : t.winGoal(target(s) - power)}</em></div>
       <div class="bar"><i style="width:${Math.min(100, (100 * power) / target(s))}%"></i></div>
@@ -580,12 +607,13 @@ function show(route, keepScroll = false, restored) {
     heading = v.atlas
     const i = locationId
     const f = s.factions[i],
-      power = partyPower(s, s.party),
+      formation = formationPower(s, s.party, worldBook(i)),
+      power = formation.total,
       locked = s.lastTrip === s.month
     const pieces = s.visits.filter((n) => n > 0).length
     const atHome = i === 6
     const titleNode = atHome ? title() : v.nodes[i]
-    const ours = defence(s, power)
+    const ours = defence(s, partyPower(s, s.party, null))
     content = `<div class="atlas"><div class="landscape">${sites.map(([x, y], k) => `<button style="left:${x}%;top:${y}%" class="pin ${k === i ? 'active' : ''} ${k === s.assault ? 'invader' : ''}" data-act="node:${k}">${k === 6 ? v.home : v.nodes[k]}</button>`).join('')}</div>
     <div class="dispatch"><div class="line"><b>${v.preview} ${power}</b><b>${v.defense} ${ours}</b><b>${item.ore} ${s.ore}</b></div>
     ${s.assault !== null ? button('node:' + s.assault, v.warning(v.nodes[s.assault], invasion(s)), 'warning') : ''}
@@ -596,6 +624,7 @@ function show(route, keepScroll = false, restored) {
      <div class="actions">${step === 1 ? button('secret:open', v.open, 'primary') : step === 2 ? button('secret:light', v.light, 'primary') + button('secret:seal', v.seal) : ''}</div>`
     } else {
       content += `<p>${v.descriptions[i]}</p>${!f?.annexed ? `<b>${t.strength(power, opposing[i])}　${power >= opposing[i] ? t.ready : t.winGoal(opposing[i] - power)}</b>` : ''}`
+      if (!f?.annexed) content += tacticsLink(formation, true)
       if (f)
         content += f.annexed
           ? `<p>${v.annexed}</p>`
@@ -608,6 +637,7 @@ function show(route, keepScroll = false, restored) {
     const symbols = ['arena', 'crest', 'library', 'garden', 'history', 'journey']
     content =
       `<div class="line"><h3>${v.pet(s.beast)}</h3><b>${item.ore} ${s.ore}</b>${button('pet', v.trainPet, 'primary', s.estates.beast <= s.beast || s.ore < 2 || s.herb < 60)}</div><p>${v.petTip}</p>` +
+      forgeLink(d) +
       estateKeys
         .map(
           (k, i) =>
@@ -616,7 +646,6 @@ function show(route, keepScroll = false, restored) {
         .join('') +
       `<div class="actions">${button('world', v.atlas)}${button('roster', t.status)}</div>`
   } else if (route === 'arts') {
-    const fee = 2 * (d.charm + 1)
     content = `<div class="line"><h3>${p[0]} · ${v.paths[d.path]}</h3><b>${t.power} ${strength(d)}</b></div><p>${d.path && s.jade < switchFee ? v.pathShort(switchFee - s.jade) : v.pathRule(switchFee)}</p>
     <div class="paths">${v.paths
       .slice(1)
@@ -629,8 +658,8 @@ function show(route, keepScroll = false, restored) {
         )
       )
       .join('')}</div><hr>
-    <div class="line"><h3>${v.relic(d.charm)}</h3>${button('craft', v.craft + ' · ' + item.ore + ' ' + s.ore + '/' + fee, 'primary', s.ore < fee || d.charm >= s.estates.forge)}</div><p>${v.craftHint}</p>
-    <div class="actions">${button('workshop', v.workshop)}${button('world', v.atlas)}${button('arena', t.smith)}${button('library', t.learn)}</div>`
+    ${gearLinks(d)}
+    <div class="actions">${button('workshop', v.workshop)}${button('world', v.atlas)}${button('library', t.learn)}</div>`
   } else if (route === 'confirmPath') {
     const { from, to, fee } = pathChoice
     heading = from ? v.switchPath : v.confirmPath
@@ -718,6 +747,7 @@ function show(route, keepScroll = false, restored) {
     }
     if (route === 'result' && outside && s.omen)
       content = `<h3>${conclusion}</h3><p>${amounts(result.reward)}</p>${omenPanel()}<div class="actions">${button('back', v.closeMap)}${button('close', t.done)}</div>`
+    if (route === 'result') content += outcome(result.formation)
   } else if (route === 'summary' || route === 'event') {
     const ev = s.pending
     heading = ev === null ? t.summary : t.event
@@ -815,6 +845,9 @@ function show(route, keepScroll = false, restored) {
       label: route === 'person' ? nameOf(id) : heading,
       selected,
       slot,
+      gearSlot,
+      manualKey,
+      worldMatch,
       locationId,
       mode,
       query,
@@ -1009,8 +1042,84 @@ document.addEventListener('click', (event) => {
     case 'promote':
       if (promote(s, d)) feedback(name + ' · ' + v.promoted(v.posts[d.post]))
       break
-    case 'craft':
-      if (equip(s, d)) feedback(name + ' · ' + v.crafted(d.charm))
+    case 'foundry':
+      gearSlot = d.gear?.pending ? recipes[d.gear.pending.recipe].slot : arg
+      show('foundry')
+      break
+    case 'recipe':
+    case 'temper':
+      smithChoice = gearOrder(s, d, act === 'temper' ? equipped(d, gearSlot).recipe : arg, act === 'temper')
+      if (smithChoice) show('smithOrder')
+      break
+    case 'smith': {
+      if (screen !== 'smithOrder' || !smith(s, d, smithChoice)) break
+      const { slot: part, kind } = smithChoice
+      const piece = equipped(d, part)
+      const notice = d.gear?.pending
+        ? u.compareLog(name)
+        : u.smithLog(name, u[kind], u.quality[piece.quality], u.recipes[piece.recipe], d[part])
+      if (!d.gear?.pending) trace(s, d, notice)
+      save(notice)
+      goBack()
+      sheet.querySelector('.body').scrollTop = 0
+      sheet.querySelector('.studio').classList.add('forged')
+      chime(true)
+      toast(notice)
+      break
+    }
+    case 'choosePiece': {
+      if (!d.gear?.pending) break
+      gearSlot = recipes[d.gear.pending.recipe].slot
+      if (!choosePiece(d, arg === 'take')) break
+      const piece = equipped(d, gearSlot)
+      const notice = u.smithLog(
+        name,
+        arg === 'take' ? u.equipped : u.kept,
+        u.quality[piece.quality],
+        u.recipes[piece.recipe],
+        d[gearSlot]
+      )
+      trace(s, d, notice)
+      feedback(notice)
+      sheet.querySelector('.body').scrollTop = 0
+      break
+    }
+    case 'manual':
+      manualKey = arg
+      show('manual')
+      break
+    case 'study':
+      studyGrade = arg === 'grade'
+      show('manualOrder')
+      break
+    case 'acceptStudy': {
+      if (screen !== 'manualOrder') break
+      if (!(studyGrade ? promoteManual(s, d, manualKey) : learn(s, d, manualKey))) break
+      const book = books[manualKey][0]
+      const notice = studyGrade
+        ? u.learned(name, book, u.grades[gradeOf(d, manualKey)])
+        : t.studies(name, book, t.book(d.books[manualKey]))
+      if (studyGrade) trace(s, d, notice)
+      save(notice)
+      goBack()
+      sheet.querySelector('.studio').classList.add('forged')
+      chime(true)
+      toast(notice)
+      break
+    }
+    case 'tactics':
+      worldMatch = arg === 'map'
+      selected = s.party[slot]
+      show('tactics')
+      break
+    case 'tacticSlot':
+      slot = n
+      selected = s.party[slot]
+      show('tactics', true)
+      break
+    case 'lead':
+      if (leadWith(d, arg === 'none' ? null : arg))
+        feedback(d.mainBook ? u.led(name, books[d.mainBook][0]) : u.initiated(name))
       break
     case 'pet':
       if (trainPet(s)) feedback(v.pet(s.beast))
@@ -1077,7 +1186,7 @@ document.addEventListener('click', (event) => {
     }
     case 'attack':
     case 'gather':
-      result = battle(s, locationId, partyPower(s, s.party), act === 'gather')
+      result = expedition(s, locationId, act === 'gather')
       if (result) {
         save(t.chose(v.nodes[locationId], result.gather ? v.gathered : result.won ? v.victory : v.loss))
         show(result.gather || s.reduced || shortMotion.matches ? 'result' : 'battle')
@@ -1135,7 +1244,7 @@ document.addEventListener('click', (event) => {
       break
     case 'library':
     case 'arena':
-      if (sheet.open && screen === 'journey') selected = s.party[slot]
+      if (sheet.open && (screen === 'journey' || screen === 'tactics')) selected = s.party[slot]
       show(act)
       break
     case 'pick':
@@ -1184,16 +1293,7 @@ document.addEventListener('click', (event) => {
       sheet.querySelector('.vista').classList.add('finished')
       break
     }
-    case 'learn': {
-      if (!learn(s, d, arg)) break
-      feedback(t.studies(name, books[arg][0], t.book(d.books[arg])))
-      break
-    }
-    case 'forge': {
-      if (!forge(s, d)) break
-      feedback(t.equips(name, t.blade(d.weapon)))
-      break
-    }
+
     case 'brew':
       if (brew(s, n)) {
         feedback(t.cooked(n))

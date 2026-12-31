@@ -1054,21 +1054,6 @@ dialog[data-view='help'] summary {
     0 0 0 1px #9fcfbd,
     0 3px 8px #467c6a29;
 }
-/* Keep all three teachings within reach on a typical laptop. */
-@media (min-width: 551px) and (min-height: 521px) and (max-height: 780px) {
-  [data-view='library'] .body {
-    padding-block: 13px;
-  }
-  [data-view='library'] .place-head .vista {
-    width: 96px;
-  }
-  [data-view='library'] .body hr {
-    margin: 11px 0;
-  }
-  [data-view='library'] .body .row {
-    padding-block: 10px;
-  }
-}
 .place-head .vista {
   width: min(27%, 128px);
   border-radius: 24px 8px;

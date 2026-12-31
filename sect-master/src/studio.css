@@ -1,0 +1,629 @@
+/* One illustrated atlas, with a painted inset on the paper. */
+.studio {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.studio .artifact {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  width: 68px;
+  aspect-ratio: 1;
+  border-radius: 13px;
+  background: var(--artifacts) no-repeat;
+  box-shadow:
+    0 2px 5px #28483514,
+    inset 0 0 0 1px #88733b30;
+}
+.studio .pair,
+.studio .triad,
+.studio .matrix {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.studio .triad {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.studio .line {
+  gap: 6px;
+}
+.studio .options {
+  margin: 10px 0 14px;
+}
+.studio .gain {
+  color: #08785c;
+}
+.body .studio .poor {
+  color: #ab3c25;
+}
+.studio .ico {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.body .forge-link,
+.body .gear-link,
+.body .book-line {
+  text-align: left;
+  justify-content: flex-start;
+  padding: 8px;
+  gap: 12px;
+}
+.body .forge-link {
+  width: 100%;
+  background: linear-gradient(110deg, #fff1d9, #fffcf2);
+  color: #804718;
+  border-color: #efd4a7;
+}
+.forge-link .ico {
+  margin-left: auto;
+}
+.gear-link .artifact,
+.forge-link .artifact {
+  width: 52px;
+}
+.studio strong,
+.studio .recipe b,
+.studio .book-title b {
+  font: bold 20px/1.5 var(--serif);
+  color: var(--ink);
+}
+.studio .smith-intro,
+.studio .piece-core,
+.studio .study-upgrade,
+.studio .scoreboard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.studio .smith-intro {
+  margin: 0 0 15px;
+}
+.studio .smith-intro.big .artifact {
+  width: 114px;
+  border-radius: 20px;
+}
+.studio .smith-intro h3 {
+  margin: 4px 0;
+}
+.studio .smith-intro b {
+  font-size: 14px;
+  color: #665537;
+}
+.studio .piece {
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 17px;
+  background: linear-gradient(120deg, var(--wash), #fffffce0);
+}
+.studio .piece .artifact {
+  width: 88px;
+}
+.q0 {
+  --tone: #405969;
+  --edge: #c4d4dd;
+  --wash: #ecf4f4;
+}
+.q1 {
+  --tone: #17633f;
+  --edge: #a7dbb6;
+  --wash: #dff8e8;
+}
+.q2 {
+  --tone: #1a5f96;
+  --edge: #a0cae8;
+  --wash: #e2f5ff;
+}
+.q3 {
+  --tone: #704297;
+  --edge: #d8b6ef;
+  --wash: #f2e8ff;
+}
+.q4 {
+  --tone: #914f06;
+  --edge: #ecc175;
+  --wash: #fff0c6;
+}
+.studio .quality,
+.studio .main-seal {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 6px;
+  vertical-align: 2px;
+  border: 1px solid var(--edge);
+  color: var(--tone);
+  background: var(--wash);
+  font-size: 12px;
+  font-weight: bold;
+}
+.studio .piece-core b {
+  display: block;
+  color: var(--tone);
+}
+.studio .affixes {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.studio .affixes span {
+  color: #155f54;
+  background: #ffffffcd;
+  border-radius: 7px;
+  padding: 4px 7px;
+  font-size: 13px;
+}
+.studio .affixes .gift {
+  background: #fff1cd;
+  color: #824312;
+}
+.studio .temper {
+  font-size: 14px;
+  margin: 10px 0 16px;
+}
+.material {
+  display: inline-block;
+  white-space: nowrap;
+}
+.material + .material {
+  margin-left: 8px;
+}
+.body .studio .recipe {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 7px;
+  gap: 3px;
+  background: linear-gradient(168deg, #fffffe 30%, #f2fbf7);
+}
+.studio .recipe .artifact {
+  width: 100%;
+  max-width: 124px;
+  margin: 0 auto;
+}
+.studio .recipe-cost {
+  font-size: 12px;
+  line-height: 1.6;
+  flex: 1;
+  color: var(--muted);
+  font-weight: 400;
+}
+.recipe-cost .material {
+  margin: 0 3px;
+}
+.studio .deal {
+  padding: 6px 1px;
+  margin-top: 4px;
+  border-radius: 7px;
+  background: #d9f7e9;
+  font-size: 14px;
+}
+.studio .locked {
+  color: #86511e;
+  background: #fff2da;
+  font-size: 12px;
+}
+.studio .compare .piece-core,
+.studio .compare .affixes {
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+}
+.studio .compare .artifact {
+  width: min(100%, 140px);
+}
+.studio .compare .piece {
+  padding: 10px 6px;
+}
+.studio .matrix {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  margin: 10px 0 6px;
+  text-align: center;
+}
+.studio .matrix b {
+  display: block;
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.studio .matrix small {
+  font-size: 12px;
+}
+.studio .payment,
+.studio .book-bonus,
+.studio .scoreboard {
+  border-radius: 12px;
+  background: #e8f8f1;
+  padding: 12px 14px;
+  color: var(--pine);
+}
+.studio .payment {
+  margin: 16px 0 0;
+}
+.studio .payment .material {
+  margin: 2px 14px 0 0;
+  font-weight: 600;
+}
+.studio .payment .material:last-child {
+  margin-right: 0;
+}
+.studio details .pair {
+  margin-top: 8px;
+}
+.studio .collection {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+}
+.studio .book-line .artifact {
+  width: 56px;
+}
+.studio .book-title {
+  flex: auto;
+}
+.studio .book-rank {
+  white-space: nowrap;
+  font-size: 13px;
+  text-align: right;
+}
+.studio .book-rank small {
+  color: #995915;
+}
+.studio .main-seal {
+  margin-left: 6px;
+  color: #086252;
+  background: #ecfdf4;
+  border-color: #94c5a8;
+}
+.studio .study-upgrade,
+.studio .scoreboard {
+  justify-content: space-between;
+}
+.studio .study-upgrade {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.studio .study-upgrade button {
+  min-width: 100px;
+  flex: none;
+}
+.studio .study-upgrade .material {
+  font-size: 13px;
+  color: #805320;
+}
+.studio .study-compare > div {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.studio .seal {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: 2px;
+  width: 23px;
+  height: 23px;
+  border-radius: 100%;
+  margin-right: 4px;
+  color: white;
+  font: bold 15px/1 var(--serif);
+  box-shadow: inset 0 0 0 2px #ffffff44;
+}
+.seal.metal {
+  background: #9d681f;
+}
+.seal.wood {
+  background: #218063;
+}
+.seal.earth {
+  background: #945739;
+}
+.seal.fire {
+  background: #c54c33;
+}
+.seal.water {
+  background: #296ca1;
+}
+.body .studio.tactics-link {
+  width: 100%;
+  justify-content: space-between;
+  margin: 10px 0 4px;
+  gap: 4px;
+  padding: 8px 11px;
+  background: linear-gradient(115deg, #e3fbf0, #fef9e8);
+  font-size: 14px;
+}
+.studio.tactics-link span:nth-child(2) {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 400;
+}
+.studio.tactics-link b {
+  min-width: 2.6em;
+}
+.studio .team {
+  margin: 12px 0 8px;
+}
+.studio .team button,
+.studio .main-choices button {
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 2px;
+}
+.studio .team button > span:not(.face) {
+  font-size: 13px;
+}
+.studio .team .face {
+  margin: 3px auto;
+}
+.studio .scoreboard > div + div {
+  text-align: right;
+}
+.studio .scoreboard strong {
+  font-size: 25px;
+  line-height: 1.2;
+}
+.studio .flows {
+  font-size: 13px;
+  margin: 12px 0 20px;
+}
+.studio .flows > span,
+.studio .cycle {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+}
+.studio .flows .seal,
+.studio .cycle .seal {
+  margin: 0;
+}
+.studio .main-choices {
+  margin: 8px 0;
+}
+.studio .main-choices .ico {
+  vertical-align: -3px;
+  margin-left: 3px;
+}
+.studio .cycle {
+  gap: 9px;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 8px auto;
+}
+.body .summary-bonus {
+  margin: 12px 0 0;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+body:not(.still) .forged :is(.piece:last-child, .smith-intro) .artifact {
+  animation: reveal-art 0.5s ease-out;
+}
+body:not(.still) .forged :is(.piece:last-child, .smith-intro) .artifact::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(120deg, transparent 28%, #fff4c7b0 45%, white 50%, #ffd28680 55%, transparent 68%);
+  animation: gleam-art 0.85s 0.12s ease-in-out both;
+}
+@keyframes reveal-art {
+  from {
+    scale: 0.85;
+    rotate: -6deg;
+    filter: brightness(1.4);
+  }
+  60% {
+    scale: 1.04;
+  }
+}
+@keyframes gleam-art {
+  from {
+    translate: -120% 0;
+  }
+  to {
+    translate: 120% 0;
+  }
+}
+@media (max-width: 550px) {
+  .studio {
+    font-size: 14px;
+  }
+  .studio .pair,
+  .studio .triad {
+    gap: 6px;
+  }
+  .body .studio .recipe {
+    padding: 4px;
+    gap: 2px;
+  }
+  .studio .deal,
+  .studio .recipe small {
+    font-size: 12px;
+  }
+  .body .gear-link,
+  .body .book-line {
+    gap: 7px;
+    padding: 5px;
+  }
+  .studio .book-line .artifact,
+  .studio .gear-link .artifact {
+    width: 44px;
+  }
+  .studio strong,
+  .studio .recipe b,
+  .studio .book-title b {
+    font-size: 17px;
+  }
+  .studio .smith-intro,
+  .studio .piece-core {
+    gap: 10px;
+  }
+  .studio .smith-intro.big .artifact {
+    width: 82px;
+    border-radius: 14px;
+  }
+  .studio .smith-intro b {
+    font-size: 12px;
+  }
+  .studio .study-upgrade button {
+    min-width: 78px;
+  }
+  .studio .matrix b {
+    font-size: 18px;
+  }
+  .studio .matrix small {
+    font-size: 11px;
+  }
+  .studio .flows,
+  .studio .team button > span:not(.face) {
+    font-size: 12px;
+  }
+  .studio .seal {
+    width: 20px;
+    height: 20px;
+    font-size: 13px;
+    vertical-align: 1px;
+  }
+  .studio .cycle {
+    gap: 6px;
+  }
+  .studio .book-rank,
+  .studio .affixes span {
+    font-size: 12px;
+  }
+  .studio .piece .artifact {
+    width: 72px;
+  }
+  .studio .compare .artifact {
+    width: min(100%, 108px);
+  }
+  .studio .compare .piece-core small {
+    font-size: 11px;
+  }
+  .studio .main-seal {
+    padding: 0 3px;
+  }
+}
+@media (max-width: 380px) {
+  .studio .book-line .ico {
+    display: none;
+  }
+  .studio .compare .quality {
+    display: block;
+    width: fit-content;
+    margin: auto;
+    vertical-align: baseline;
+  }
+  .studio .compare .piece-core b {
+    font-size: 13px;
+  }
+  .studio .flows > span {
+    gap: 2px;
+  }
+  .studio .scoreboard {
+    padding: 8px;
+    font-size: 13px;
+  }
+  .studio .team .seal {
+    display: block;
+    margin: 0 auto 2px;
+  }
+  .studio .team button > span:not(.face) {
+    min-height: 40px;
+  }
+  .studio .recipe b {
+    font-size: 16px;
+  }
+  .studio .recipe small,
+  .studio .recipe .locked {
+    font-size: 11px;
+  }
+}
+
+.studio .diff {
+  text-align: center;
+  margin: 10px auto 0;
+  font-size: 14px;
+}
+[data-view='library'] .body .members button {
+  width: auto;
+  min-width: 94px;
+  flex-direction: row;
+  padding: 4px 9px;
+  gap: 8px;
+}
+[data-view='library'] .members .face {
+  width: 34px;
+}
+[data-view='library'] .place-head .vista {
+  width: 80px;
+  border-radius: 17px 6px;
+}
+[data-view='library'] .body hr {
+  margin: 8px 0;
+}
+[data-view='library'] .body .members {
+  padding: 4px 1px;
+}
+@media (max-height: 820px) and (min-width: 551px) {
+  [data-view='library'] .body,
+  [data-view='foundry'] .body {
+    padding-block: 10px;
+  }
+  [data-view='library'] .body .place-head .vista {
+    width: 65px;
+  }
+  [data-view='library'] .body .place-head .line {
+    margin-bottom: 2px;
+  }
+  [data-view='library'] .body .place-head p {
+    font-size: 13px;
+  }
+  [data-view='library'] .body .book-line {
+    padding: 4px 8px;
+  }
+  .studio .book-line .artifact {
+    width: 48px;
+  }
+  .studio .collection {
+    gap: 5px;
+    margin-top: 8px;
+  }
+  .studio .book-title b {
+    font-size: 18px;
+  }
+  .studio .recipe .artifact {
+    max-width: 98px;
+  }
+  .studio .options {
+    margin: 6px 0 9px;
+  }
+  .studio .piece:not(.compare .piece) {
+    padding: 8px 12px;
+  }
+  .studio .piece:not(.compare .piece) .artifact {
+    width: 76px;
+  }
+  .studio .temper {
+    margin: 5px 0 8px;
+  }
+  .studio .affixes {
+    margin-top: 5px;
+  }
+}
+@media (max-width: 550px) {
+  [data-view='library'] .body .members button {
+    font-size: 12px;
+    min-width: 82px;
+    gap: 5px;
+    padding: 4px;
+  }
+  [data-view='library'] .members .face {
+    width: 29px;
+  }
+  .studio .matrix {
+    padding: 9px 2px;
+  }
+}

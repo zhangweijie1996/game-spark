@@ -10,13 +10,15 @@ import {
   trace,
   nameOf,
 } from './lineage.js'
-import { raid } from './jianghu.js'
+import { gearBonus, raiseGear, tierPower, validateGear } from './artifice.js'
+import { skills, bookBonus, resonance, trialBook, worldBook, validateManuals } from './manuals.js'
+import { raid, battle } from './jianghu.js'
 import { ui, v4 as v, realm, date } from './copy.js'
 // Pure month-based simulation. IDs, rather than display strings, are persisted.
 export const jobs = ['train', 'farm', 'trade', 'patrol']
 export const buildings = ['hall', 'library', 'furnace', 'arena', 'garden', 'gate']
 export const resources = ['jade', 'herb', 'pill', 'fame']
-export const skills = ['sword', 'growth', 'earth']
+export { skills }
 export const need = (d) => 80 + d.rank * 16
 export const capacity = (s) => [0, 4, 12, 30, 60, 100, 200, 350, 550, 750, 1000][s.level.hall]
 export const maxRank = 29
@@ -32,28 +34,34 @@ export const chance = (s, d) =>
       40,
       75 + Math.floor(identity(d.id).stats[2] / 6) + s.level.furnace * 2 - d.rank * 2 - (d.rank % 3 === 2 ? 15 : 0)
     ) +
-      d.pity * 20
+      d.pity * 20 +
+      gearBonus(d, 'chance') +
+      bookBonus(d, 'tide', 'chance')
   )
 export const strength = (d) =>
   48 +
   d.post * 25 +
-  d.charm * 58 +
+  d.charm * tierPower.charm +
   (d.path === 1 ? 45 : d.path === 2 ? 30 : 0) +
   Math.round(identity(d.id).stats[1] * 0.7) +
   55 * d.rank +
-  d.books.sword * 36 +
-  15 * d.books.earth +
-  d.weapon * 26 +
+  bookBonus(d, 'sword', 'power') +
+  bookBonus(d, 'earth', 'power') +
+  bookBonus(d, 'flame', 'power') +
+  d.weapon * tierPower.weapon +
+  gearBonus(d, 'power') +
   Math.floor(d.bond / 4)
 export const target = (s) => [490, 700, 1080, 1490, 2040, 2700, 3480, 4200, 5100, 6000][s.stage] ?? 6100
 export const renown = (s) => Math.min(40, Math.floor(s.fame / 100) * 2)
-export const partyPower = (s, ids) =>
-  ids.reduce(
-    (power, id, i) => {
-      const d = s.roster.find((member) => member.id === id)
+export function formationPower(s, ids, enemy = trialBook(s.stage)) {
+  const party = ids.map((id) => s.roster.find((d) => d.id === id))
+  const elements = resonance(party, enemy)
+  const base = party.reduce(
+    (power, d, i) => {
+      const id = d.id
       const bonus =
         i === 0
-          ? identity(id).stats[1] + d.books.earth * 8
+          ? identity(id).stats[1] + bookBonus(d, 'earth', 'front')
           : i === 1
             ? identity(id).stats[0]
             : identity(id).stats[2]
@@ -72,6 +80,9 @@ export const partyPower = (s, ids) =>
     },
     50 * s.estates.array + 45 * s.beast + Math.min(500, s.ascensions * 50) + (s.secret === 2 ? 260 : 0)
   )
+  return { ...elements, base, total: base + elements.bonus }
+}
+export const partyPower = (s, ids, enemy) => formationPower(s, ids, enemy).total
 export const siteCap = { hall: 10, library: 5, furnace: 5, arena: 5, garden: 5, gate: 5 }
 export function newGame() {
   const roster = [disciple(0), disciple(1, 'farm'), disciple(2, 'patrol')]
@@ -106,7 +117,8 @@ export function harvest(s, d) {
   const bonus = aptitude === d.job ? 1.5 : 1
   const xp = Math.floor(
     (d.job === 'train' ? (17 + Math.floor(mind / 10) + 5 * s.level.arena) * bonus : 9) +
-      d.books.growth * 6 +
+      bookBonus(d, 'growth', 'xp') +
+      gearBonus(d, 'xp') +
       renown(s) +
       d.post * 3 +
       3 * s.estates.cave +
@@ -118,11 +130,39 @@ export function harvest(s, d) {
   )
   const herb =
     d.job === 'farm'
-      ? Math.floor((6 + (d.path === 3 ? 14 : 0) + s.level.garden * 4 + d.books.growth * 2) * bonus)
+      ? Math.floor(
+          (6 +
+            (d.path === 3 ? 14 : 0) +
+            s.level.garden * 4 +
+            bookBonus(d, 'growth', 'herb') +
+            gearBonus(d, 'herb')) *
+            bonus
+        )
       : 0
   const jade =
-    d.job === 'trade' ? Math.floor((18 + (d.path === 5 ? 20 : 0) + luck / 5 + 6 * s.level.gate) * bonus) : 0
-  const fame = d.job === 'patrol' ? Math.floor((2 + (d.path === 2 ? 6 : 0) + body / 20 + d.rank) * bonus) : 0
+    d.job === 'trade'
+      ? Math.floor(
+          (18 +
+            (d.path === 5 ? 20 : 0) +
+            luck / 5 +
+            6 * s.level.gate +
+            bookBonus(d, 'tide', 'jade') +
+            gearBonus(d, 'jade')) *
+            bonus
+        )
+      : 0
+  const fame =
+    d.job === 'patrol'
+      ? Math.floor(
+          (2 +
+            (d.path === 2 ? 6 : 0) +
+            body / 20 +
+            d.rank +
+            bookBonus(d, 'flame', 'fame') +
+            gearBonus(d, 'fame')) *
+            bonus
+        )
+      : 0
   return { jade, herb, fame, xp: d.rank === maxRank ? 0 : Math.min(need(d) - d.xp, xp) }
 }
 
@@ -183,7 +223,7 @@ export function nextMonth(s, random = Math.random) {
   ++s.month
   const lines = lifeMonth(s, poor)
   if (poor) lines.push(v.unpaid)
-  lines.push(...raid(s, partyPower(s, s.party)))
+  lines.push(...raid(s, partyPower(s, s.party, null)))
   let promoted = 0
   if (s.edict) {
     for (const d of s.roster) {
@@ -282,19 +322,16 @@ export function upgrade(s, site) {
 }
 
 export function learn(s, d, book) {
+  if (!skills.includes(book) || !s.roster.includes(d)) return false
   const fee = learnCost(d, book)
-  if (!skills.includes(book) || s.jade < fee || d.books[book] >= s.level.library) return false
+  if (s.jade < fee || d.books[book] >= s.level.library) return false
   s.jade -= fee
   ++d.books[book]
   return true
 }
 
 export function forge(s, d) {
-  const fee = (d.weapon + 1) * 75
-  if (s.jade < fee || d.weapon >= 5) return false
-  s.jade -= fee
-  ++d.weapon
-  return true
+  return raiseGear(s, d, 'weapon')
 }
 
 export function brew(s, count) {
@@ -305,10 +342,18 @@ export function brew(s, count) {
   return true
 }
 
+export function expedition(s, place, gather = false, random = Math.random) {
+  const formation = formationPower(s, s.party, worldBook(place))
+  const result = battle(s, place, formation.total, gather, random)
+  if (result && !gather) result.formation = formation
+  return result
+}
+
 // A trial is settled once. Replay speed and closing the animation cannot change its outcome.
 export function trial(s) {
   if (s.lastTrial === s.month || s.party.length !== 3 || s.stage >= 10) return
-  const power = partyPower(s, s.party),
+  const formation = formationPower(s, s.party)
+  const power = formation.total,
     difficulty = target(s),
     won = power >= difficulty
   s.lastTrial = s.month
@@ -319,7 +364,7 @@ export function trial(s) {
   if (won) ++s.stage
   for (const [key, value] of Object.entries(reward)) s[key] += value
   for (const d of s.roster.filter((d) => s.party.includes(d.id))) d.bond = Math.min(100, d.bond + 4)
-  return { power, difficulty, won, stage, reward }
+  return { power, difficulty, won, stage, reward, formation }
 }
 
 // Imports are untrusted. Validate the complete shape before replacing a running game.
@@ -366,10 +411,12 @@ export function readSave(raw) {
       !count(d.since, s.month) ||
       !count(d.weapon, 5) ||
       !count(d.pity, 4) ||
-      !count(d.bond, 100) ||
-      !skills.every((k) => count(d.books[k], 5))
+      !count(d.bond, 100)
     )
       throw Error()
+    if (legacy) delete d.gear
+    validateManuals(d, count)
+    validateGear(d, count)
     ids.add(d.id)
   }
   if (

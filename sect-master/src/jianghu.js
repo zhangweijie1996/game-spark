@@ -1,3 +1,4 @@
+import { raiseGear } from './artifice.js'
 import { v4 as v } from './copy.js'
 import { estateKeys, estateFee, nameOf, trace } from './lineage.js'
 
@@ -22,10 +23,8 @@ export function construction(s, k) {
   return true
 }
 export function equip(s, d) {
-  const fee = (d.charm + 1) * 2
-  if (s.ore < fee || d.charm >= s.estates.forge) return false
-  s.ore -= fee
-  trace(s, d, v.crafted(++d.charm))
+  if (!raiseGear(s, d, 'charm')) return false
+  trace(s, d, v.crafted(d.charm))
   return true
 }
 export function trainPet(s) {

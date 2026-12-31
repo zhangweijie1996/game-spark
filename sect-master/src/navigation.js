@@ -33,7 +33,10 @@ export class MenuTrail {
   refresh(roster) {
     this.#parents = this.#parents.filter(({ route, selected }) => {
       if (['summary', 'event', 'result'].includes(route)) return false
-      return !['person', 'arts', 'book', 'relations'].includes(route) || roster.some((d) => d.id === selected)
+      return (
+        !['person', 'arts', 'book', 'relations', 'foundry', 'manual'].includes(route) ||
+        roster.some((d) => d.id === selected)
+      )
     })
   }
 

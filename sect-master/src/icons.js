@@ -38,3 +38,59 @@ export function icon(key) {
   const d = icons[key === 'hall' ? 'build' : key]
   return `<svg aria-hidden="true" viewBox="0 0 40 40" class="ico ${key}"><path d="${d}"/></svg>`
 }
+
+// The five mountain shortcuts are painted at 64 units so the silhouettes
+// and the warm accents still read at phone sizes.
+const medallions = {
+  roster: `<circle cx="32" cy="32" r="26" fill="#cef0db"/>
+    <path fill="#284e54" d="M27 14C20 2 42 2 37 14Q48 18 48 38L55 50Q34 61 10 50Q17 44 17 28Q17 17 27 14Z"/>
+    <path fill="#fff0cf" d="M22 26Q29 25 34 19Q37 25 42 26Q41 37 32 40Q23 36 22 26Z"/>
+    <path stroke="#eead52" stroke-width="3" d="M22 13L44 10"/>
+    <path fill="#fafdf0" d="M16 55Q15 46 27 39L32 44L37 39Q49 44 48 55Z"/>
+    <path fill="#42b8aa" d="M10 54L14 46L24 41L35 56ZM54 54L50 46L40 41L29 56Z"/>
+    <path stroke="#245762" d="M25 29l3 1m8 0 3-1"/><path stroke="#fff8cf" d="M18 46l8 9m20-9-8 9"/>`,
+  build: `<circle cx="32" cy="33" r="25" fill="#ffe4b1"/>
+    <path fill="#fffae6" d="M15 30H49V51H15Z"/>
+    <path stroke="#be5742" stroke-width="4" d="M17 30V50M47 30V50M25 34V50M39 34V50"/>
+    <path fill="#278b83" d="M4 29Q20 28 32 15Q43 28 60 29L54 35H10Z"/>
+    <path fill="#59b8a4" d="M11 17Q23 18 32 7Q42 18 53 17L48 22H16Z"/>
+    <path stroke="#ffe29d" d="M14 31Q28 29 32 23Q36 29 50 31M23 18Q30 16 32 13Q35 16 41 18"/>
+    <path fill="#236260" d="M29 50V40H35V50M12 50H52L56 55H8Z"/><path d="M32 3V8"/>`,
+  world: `<circle cx="32" cy="33" r="26" fill="#c8ebf0"/>
+    <circle cx="43" cy="19" r="9" fill="#f8ac61" stroke="none"/>
+    <path fill="#8bcbb6" d="M9 48L26 11L35 29L40 23L56 48Z"/>
+    <path fill="#268983" d="M3 48L18 26L33 48ZM21 48L40 23L60 48Z"/>
+    <path fill="#fcffff" stroke="none" d="M18 29L11 40L18 35L23 39ZM27 17L22 28L27 23L31 27ZM40 26L31 39L40 34L49 38Z"/>
+    <path d="M15 53H49M23 58H40"/><path d="M6 21H17M10 16H20M48 30H59" stroke="#fff"/>`,
+  journey: `<circle cx="32" cy="32" r="25" fill="#dce6fb"/>
+    <path d="M12 54L25 41" stroke-width="6"/><path d="M12 54L25 41" stroke="#d47141" stroke-width="2.5"/>
+    <path fill="#fffdee" d="M19 36L45 10L59 5L54 19L28 45Z"/>
+    <path fill="#85c9dd" d="M23 40L59 5L54 19L28 45Z"/>
+    <path fill="#ffc777" d="M14 29L25 37L35 50L31 53L20 43L11 33Z"/>
+    <path stroke="#c75139" stroke-width="3.7" d="M12 53Q8 36 23 49T55 42"/>
+    <path fill="#effffe" d="M13 9L15 15L22 17L15 19L13 25L11 19L5 17L11 15Z"/>`,
+  history: `<circle cx="32" cy="32" r="26" fill="#fce0cd"/>
+    <g transform="rotate(10 32 32)">
+    <path fill="#fff4ce" d="M15 11H51V54H15Z"/>
+    <path fill="#dfa259" d="M9 8H53Q59 11 53 15H9Q3 11 9 8ZM9 49H53Q59 52 53 56H9Q3 52 9 49Z"/>
+    <path stroke="#9a7540" d="M15 9V14M49 9V14M15 50V55M49 50V55"/>
+    <path d="M41 22V34M34 22V40M27 22V31M21 22V28"/>
+    <path fill="#d65b43" stroke="none" d="M19 35H27V43H19Z"/></g>`,
+}
+export function menuIcon(key) {
+  return `<svg aria-hidden="true" class="ico" viewBox="0 0 64 64" stroke="#265954" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" fill="none">${medallions[key]}</svg>`
+}
+
+// A single ink landscape spans the top of each sheet. The centre is left
+// open for the title and the two edge controls stay on top of the painting.
+export const horizon = `<svg aria-hidden="true" class="horizon" viewBox="0 0 640 72" preserveAspectRatio="none">
+  <path fill="#badfda" d="M0 28 35 7 52 20 67 16 104 38 135 22 157 33 163 31 196 52 218 47 261 64 317 60 396 48 432 51 466 31 479 36 527 11 550 21 564 15 601 30 640 18V72H0Z"/>
+  <path fill="#91cfc2" d="M0 9 20 20 25 18 58 35 88 28 96 35 113 33 161 58 185 53 230 72H0ZM376 72 427 55 449 59 507 31 530 39 573 16 584 19 611 6 640 20V72Z"/>
+  <path fill="#f9fff7" opacity=".77" d="M0 33Q47 27 99 43T247 49Q184 70 78 47L0 50ZM371 53Q448 29 528 46T640 31V45Q580 59 514 46T371 53Z"/>
+  <path fill="#61b5a5" opacity=".66" d="M0 32 33 43 50 42 126 65 172 59 267 72H0ZM431 72 486 61 507 64 562 41 571 44 602 30 640 45V72Z"/>
+  <path fill="#f4fff7" d="M0 54Q53 51 115 65Q134 66 165 64Q225 53 311 66Q394 73 461 57Q478 54 512 61Q535 68 564 60Q605 48 640 57V72H0Z"/>
+  <g class="swallows" fill="#35766f">
+    <path d="M154 21q7-3 13 3 4-9 15-10-10 4-13 14l-3 1q-5-7-12-8M192 31q5-1 10 3 2-6 10-8-8 5-9 12-6-6-11-7"/>
+    <path d="M465 20q5-2 10 3 3-7 12-9-7 3-11 12-6-5-11-6"/>
+  </g>
+</svg>`

@@ -11,7 +11,9 @@ import {
   promote,
   succeed,
   nextPost,
-  trace,
+  previewPath,
+  confirmPath,
+  switchFee,
 } from './lineage.js'
 import {
   opposing,
@@ -26,6 +28,7 @@ import {
   equip,
   trainPet,
 } from './jianghu.js'
+import { MenuTrail } from './navigation.js'
 import { firstTrialLesson } from './tutorial.js'
 import atlas from '../assets/world.webp'
 import encounter from '../assets/dragon.webp'
@@ -90,7 +93,7 @@ import {
   enemies,
   tales,
 } from './copy.js'
-import { icon } from './icons.js'
+import { icon, menuIcon, horizon } from './icons.js'
 import { stageDuel } from './combat.js'
 import { animateMountain } from './mountain.js'
 import mountain from '../assets/mountain.webp'
@@ -114,8 +117,10 @@ let s = newGame(),
   screen = '',
   result,
   recap,
-  imported
+  imported,
+  pathChoice
 let toastClock, audio, playback
+const menus = new MenuTrail()
 const guideKey = key + '.hideTutorial'
 let hideTutorial = false,
   lesson
@@ -327,7 +332,7 @@ function render() {
       <span>${icon(s.pending !== null ? 'event' : 'history')}${s.pending !== null ? t.event : t.history} ${icon('more')}</span>
       <p>${s.pending !== null ? tales[s.pending][0] : esc(s.log[0]?.split('    ').at(-1) ?? t.welcome)}</p>
     </button>
-    <nav aria-label="${t.nav}">${nav.map((k) => button(k, `<span>${icon(k)}</span>${names[k]}`, (k === 'world' && s.assault !== null) || (k === 'journey' && !complete && power >= required && s.month !== s.lastTrial) ? 'dot' : '')).join('')}</nav>
+    <nav aria-label="${t.nav}">${nav.map((k) => button(k, `<span>${menuIcon(k)}</span>${names[k]}`, (k === 'world' && s.assault !== null) || (k === 'journey' && !complete && power >= required && s.month !== s.lastTrial) ? 'dot' : '')).join('')}</nav>
     <button class="turn" data-act="next"><span>${icon(s.pending !== null ? 'event' : 'next')}<b>${s.pending !== null ? t.handleEvent : t.finish}</b></span></button>
 
     ${
@@ -370,11 +375,29 @@ function omenPanel() {
   return `<div class="tale"><h3>${title}</h3><p>${story(nameOf(id))}</p><small>${v.omenHint}</small>
    <div class="actions">${button('omen:keep', v.extend, 'primary', d.extension >= 30)}${button('omen:share', v.share(2 + zone))}</div></div>`
 }
-function show(route, keepScroll = false) {
+function goBack() {
+  const previous = menus.back()
+  if (!previous) {
+    sheet.close()
+    return
+  }
+  ;({ selected, slot, locationId, mode, query, filter, sort, page, bulk } = previous)
+  if (!s.roster.some((d) => d.id === selected)) selected = s.roster[0].id
+  show(previous.route, false, previous)
+}
+
+function show(route, keepScroll = false, restored) {
   playback?.stop()
   playback = undefined
   let captions
-  const old = keepScroll ? sheet.querySelector('.body')?.scrollTop : 0
+  if (!sheet.open) menus.clear()
+  if (route !== 'confirmPath') pathChoice = null
+  const position = {
+    top: sheet.querySelector('.body')?.scrollTop ?? 0,
+    left: sheet.querySelector('.members')?.scrollLeft ?? 0,
+    focus: document.activeElement?.dataset?.act,
+    draft: sheet.querySelector('#query, #sectName')?.value,
+  }
   screen = route
   sheet.dataset.view = route
   const d = s.roster.find((p) => p.id === selected) ?? s.roster[0]
@@ -383,11 +406,9 @@ function show(route, keepScroll = false) {
     [mind, body, luck, apt] = identity(id).stats
   let heading = names[route],
     content = '',
-    back = '',
     symbol = route
   if (route === 'roster') {
     heading = mode === 'teacher' ? v.mentor : mode === 'friend' ? v.friend : mode === 'party' ? v.troops : t.status
-    back = mode === 'party' ? 'journey' : mode ? 'relations' : ''
     const list = filtered()
     const pages = Math.max(1, Math.ceil(list.length / 10))
     page = Math.min(page, pages - 1)
@@ -418,14 +439,13 @@ function show(route, keepScroll = false) {
     }</div>
     ${pages > 1 ? `<div class="line">${button('page:-1', v.prev, '', page === 0)}${v.pager(page + 1, pages)}${button('page:1', v.next, '', page === pages - 1)}</div>` : ''}`
   } else if (route === 'person') {
-    back = 'roster'
     symbol = 'roster'
     heading = t.disciple
     const ready = d.xp >= need(d) && d.rank < maxRank
     content = `<div class="profile">${face(id)}<div><h3>${p[0]} <em>${s.master === id ? t.master : realm(d)}</em></h3>
-      <small>${p[1]} · ${v.life(ageOf(s, d), lifespan(d))} · ${p[2]}</small><p>${p[3]}</p></div></div>
+      <small>${p[1]} · ${v.life(ageOf(s, d), lifespan(d))} · ${p[2]}</small><p>${p[3]}</p><b>${v.posts[d.post]} · ${v.paths[d.path]}${s.heir === id ? ' · ' + v.heir : ''}</b></div></div>
 
-      <div class="line summaryline"><b>${v.posts[d.post]} · ${v.paths[d.path]}${s.heir === id ? ' · ' + v.heir : ''}</b>${button('relations', v.relations)}${button('arts', v.arts, 'primary')}</div>
+      <div class="quick-actions">${button('library', icon('library') + t.learn)}${button('arena', icon('arena') + t.smith)}${button('relations', v.relations)}${button('arts', v.arts)}</div>
       <div class="attributes">${[
         [t.mind, mind],
         [t.body, body],
@@ -443,8 +463,7 @@ function show(route, keepScroll = false) {
 
       <p>${t.busyHint}</p>
       ${d.post < 3 ? `<div class="line"><small>${v.promoteNeed(realm({ rank: nextPost[d.post] }), v.posts[d.post + 1])}</small>${button('promote', v.promote + cost('jade', 60 * (d.post + 1)), '', s.jade < 60 * (d.post + 1) || d.rank < nextPost[d.post])}</div>` : ''}
-      <div class="actions">${button('book', v.book)}${s.master !== id && s.heir !== id ? button('nominate', v.nominate) : ''}${canAscend(s, d) ? button('ascend', v.ascend, 'primary') : ''}</div>
-      <div class="actions">${button('library', icon('library') + t.learn)}${button('arena', icon('arena') + t.smith)}${d.rank >= 3 && s.master !== id ? button('inherit', t.transfer, 'primary') : ''}</div>`
+      <div class="actions">${button('book', v.book)}${s.master !== id && s.heir !== id ? button('nominate', v.nominate) : ''}${canAscend(s, d) ? button('ascend', v.ascend, 'primary') : ''}${d.rank >= 3 && s.master !== id ? button('inherit', t.transfer, 'primary') : ''}</div>`
   } else if (route === 'build') {
     heading = t.build
     content =
@@ -465,7 +484,6 @@ function show(route, keepScroll = false) {
       max = l === siteCap[route],
       amount = Math.floor(s.herb / brewCost(s))
     heading = names[route]
-    back = 'build'
     content = `<div class="place-head">${vista(route)}<div><div class="line"><h3>${tier(l)}</h3>${button('upgrade:' + route, max ? t.fullLevel : t.upgrade + ' ' + cost('jade', price(s, route)), 'primary', max || price(s, route) > s.jade)}</div><p>${places[route][1]}</p></div></div><hr>`
     if (route === 'hall') {
       content +=
@@ -587,7 +605,6 @@ function show(route, keepScroll = false) {
     }
     content += `${omenPanel()}${locked ? `<p>${v.used}</p>` : ''}<div class="actions">${button('journey', v.troops)}${button('node:6', v.fragment(pieces), pieces === 3 && !s.secret ? 'primary' : '')}</div></div></div>`
   } else if (route === 'workshop') {
-    back = 'build'
     const symbols = ['arena', 'crest', 'library', 'garden', 'history', 'journey']
     content =
       `<div class="line"><h3>${v.pet(s.beast)}</h3><b>${item.ore} ${s.ore}</b>${button('pet', v.trainPet, 'primary', s.estates.beast <= s.beast || s.ore < 2 || s.herb < 60)}</div><p>${v.petTip}</p>` +
@@ -599,24 +616,35 @@ function show(route, keepScroll = false) {
         .join('') +
       `<div class="actions">${button('world', v.atlas)}${button('roster', t.status)}</div>`
   } else if (route === 'arts') {
-    back = 'person'
     const fee = 2 * (d.charm + 1)
-    content = `<div class="line"><h3>${p[0]} · ${v.paths[d.path]}</h3><b>${t.power} ${strength(d)}</b></div><p>${v.pathEffect[0]}</p>
+    content = `<div class="line"><h3>${p[0]} · ${v.paths[d.path]}</h3><b>${t.power} ${strength(d)}</b></div><p>${d.path && s.jade < switchFee ? v.pathShort(switchFee - s.jade) : v.pathRule(switchFee)}</p>
     <div class="paths">${v.paths
       .slice(1)
       .map((label, i) =>
         button(
           'path:' + (i + 1),
-          label + `<small>${v.pathEffect[i + 1]}</small>`,
+          (d.path === i + 1 ? icon('check') : '') + label + `<small>${v.pathEffect[i + 1]}</small>`,
           d.path === i + 1 ? 'on' : '',
-          d.path !== 0 && d.path !== i + 1 && s.jade < 80
+          !previewPath(s, d, i + 1)
         )
       )
       .join('')}</div><hr>
     <div class="line"><h3>${v.relic(d.charm)}</h3>${button('craft', v.craft + ' · ' + item.ore + ' ' + s.ore + '/' + fee, 'primary', s.ore < fee || d.charm >= s.estates.forge)}</div><p>${v.craftHint}</p>
     <div class="actions">${button('workshop', v.workshop)}${button('world', v.atlas)}${button('arena', t.smith)}${button('library', t.learn)}</div>`
+  } else if (route === 'confirmPath') {
+    const { from, to, fee } = pathChoice
+    heading = from ? v.switchPath : v.confirmPath
+    content = `<div class="path-choice">
+      <div class="line">${face(id)}<h3>${v.pathQuestion(nameOf(id), from, v.paths[to])}</h3></div>
+      <div class="path-comparison">
+        <div><small>${v.pathCurrent}</small><b>${v.paths[from]}</b><p>${v.pathEffect[from]}</p></div>
+        ${icon('more')}
+        <div><small>${v.pathNew}</small><b>${v.paths[to]}</b><p>${v.pathEffect[to]}</p></div>
+      </div>
+      <p>${fee ? v.pathSpend(fee, s.jade - fee) : v.pathFree(switchFee)}</p>
+      <div class="actions">${button('back', t.cancel)}${button('applyPath', heading, 'primary')}</div>
+    </div>`
   } else if (route === 'relations') {
-    back = 'person'
     const peer = d.peer === null ? v.none : nameOf(d.peer)
     content = `<div class="line"><h3>${p[0]} · ${v.teacher}　${d.teacher === null ? v.none : nameOf(d.teacher)}</h3>${button('list:teacher', v.mentor)}</div>
     <p>${v.assistant}</p><div class="members">${s.roster
@@ -626,7 +654,6 @@ function show(route, keepScroll = false) {
     <div class="line"><h3>${d.partner ? v.partner : d.affinity < 0 ? v.rival : v.peer} · ${peer}</h3><em>${v.affinity(d.affinity)}</em></div><p>${v.bondInfo}</p>
     <div class="actions">${d.peer === null ? button('list:friend', v.friend + cost('jade', 25), 'primary', s.jade < 25) : button('tie:tea', v.social.tea + cost('jade', 25), '', s.jade < 25 || d.affinity === 100) + button('tie:duel', v.social.duel, '', d.partner || d.affinity <= -100) + button('tie:mate', v.social.mate, 'primary', d.partner || d.affinity < 60) + button('tie:separate', v.social.separate, 'danger')}</div>`
   } else if (route === 'book' || route === 'ascend') {
-    back = 'person'
     content = `<div class="profile">${face(id)}<div><h3>${p[0]} · ${realm(d)}</h3><p>${v.life(ageOf(s, d), lifespan(d))} · ${date(d.since)}</p></div></div>`
     if (route === 'book')
       content +=
@@ -678,19 +705,19 @@ function show(route, keepScroll = false) {
       <div class="foe"><span class="hp"></span><strong>${foe} · ${result.difficulty}</strong></div></div>` +
       (route === 'battle'
         ? `<div class="actions">${button('fast', t.fast)}${button('result', t.skip)}</div>`
-        : `<h3>${conclusion}</h3><p>${amounts(result.reward)}</p><p>${outside ? v.used : s.stage === 10 ? t.last : result.won ? t.old : t.early}</p>${outside ? button('world', v.closeMap) : ''}${button('close', t.done, 'primary')}`)
+        : `<h3>${conclusion}</h3><p>${amounts(result.reward)}</p><p>${outside ? v.used : s.stage === 10 ? t.last : result.won ? t.old : t.early}</p>${outside ? button('back', v.closeMap) : ''}${button('close', t.done, 'primary')}`)
 
     if (result.gather) {
       content = `<div class="expedition"><span aria-hidden="true" class="frontier" style="${panel(4, 3, 2)}"></span>
       <div><h3>${conclusion}</h3><div class="yield">${amounts(result.reward)}</div><p>${v.used}</p></div></div>
-      <div class="actions">${button('world', v.closeMap)}${button('close', t.done, 'primary')}</div>`
+      <div class="actions">${button('back', v.closeMap)}${button('close', t.done, 'primary')}</div>`
     }
     if (route === 'result' && !outside && result.won && result.stage === 0 && !hideTutorial) {
       content = `${s.party.every((id) => id < 3) ? '<div class="welcome-art triumphant" aria-hidden="true"></div>' : ''}<div class="graduation"><h3>${guide.success}</h3><div class="yield">${amounts(result.reward)}</div></div>
         <p>${guide.nextGoal}</p><div class="actions">${button('gate', t.recruitNow)}${button('world', v.atlas)}${button('close', t.done, 'primary')}</div>`
     }
     if (route === 'result' && outside && s.omen)
-      content = `<h3>${conclusion}</h3><p>${amounts(result.reward)}</p>${omenPanel()}<div class="actions">${button('world', v.closeMap)}${button('close', t.done)}</div>`
+      content = `<h3>${conclusion}</h3><p>${amounts(result.reward)}</p>${omenPanel()}<div class="actions">${button('back', v.closeMap)}${button('close', t.done)}</div>`
   } else if (route === 'summary' || route === 'event') {
     const ev = s.pending
     heading = ev === null ? t.summary : t.event
@@ -758,11 +785,9 @@ function show(route, keepScroll = false) {
   } else if (route === 'inherit') {
     symbol = 'crest'
     content = `<h3>${t.ask(p[0])}</h3><p>${t.transferInfo}</p>${button('appoint', t.pledge, 'primary')}`
-    back = 'person'
   } else if (route === 'reset' || route === 'load') {
     symbol = 'settings'
-    back = 'settings'
-    content = `<h3>${route === 'load' ? esc(imported.title || t.sect) + ' · ' + date(imported.month) : t.reset}</h3><p>${t.warning}</p><div class="actions">${button('settings', t.cancel)}${button('replace:' + route, t.confirm, 'danger')}</div>`
+    content = `<h3>${route === 'load' ? esc(imported.title || t.sect) + ' · ' + date(imported.month) : t.reset}</h3><p>${t.warning}</p><div class="actions">${button('back', t.cancel)}${button('replace:' + route, t.confirm, 'danger')}</div>`
   }
 
   let instruction = '',
@@ -784,12 +809,30 @@ function show(route, keepScroll = false) {
       </div>`
     }
   }
+  const entered = menus.visit(
+    {
+      route,
+      label: route === 'person' ? nameOf(id) : heading,
+      selected,
+      slot,
+      locationId,
+      mode,
+      query,
+      filter,
+      sort,
+      page,
+      bulk,
+    },
+    position
+  )
+  const back = menus.previous?.label ?? (route === 'person' || buildings.includes(route) ? t.done : '')
+  const motion = restored ? 'returning' : entered ? 'entering' : ''
   if (notice.parentElement === sheet) document.body.append(notice)
   notice.classList.remove('show')
   sheet.innerHTML = `<div class="inner">
-    <div class="head">${back ? `<button class="subtle" data-act="${back}" aria-label="${t.back}">${icon('back')}</button>` : icon(symbol)}<h2 id="heading">${heading}</h2><button class="subtle" data-act="close" aria-label="${t.close}">${icon('close')}</button></div>
+    <div class="head">${horizon}${back ? `<button class="subtle back-link" data-act="back" aria-label="${t.back}" aria-description="${esc(back)}" title="${esc(back)}">${icon('back')}<span>${esc(back)}</span></button>` : icon(symbol)}<h2 id="heading" tabindex="-1">${heading}</h2><button class="subtle" data-act="close" aria-label="${t.close}">${icon('close')}</button></div>
     ${instruction}
-    <section class="body">${content}</section>
+    <section class="body ${motion}">${content}</section>
     <footer>${resources.map((k) => `<span class="cost">${icon(k)}${v.shortAmount(s[k])}</span>`).join('')}</footer></div>`
   if (!sheet.open) sheet.showModal()
   const duel = sheet.querySelector('.duel')
@@ -806,7 +849,7 @@ function show(route, keepScroll = false) {
     playback = stageDuel(duel, s.party, result, captions, impact, finish)
   }
   const pageBody = sheet.querySelector('.body')
-  pageBody.scrollTop = old || 0
+  pageBody.scrollTop = keepScroll ? position.top : 0
   const activeMember = sheet.querySelector('.members .on')
   // Center the selected thumbnail horizontally without moving the whole dialog.
   if (activeMember) {
@@ -819,12 +862,24 @@ function show(route, keepScroll = false) {
     if (aim) {
       aim.classList.add('guide-target')
       aim.setAttribute('aria-describedby', 'stepTip')
-      const bounds = aim.getBoundingClientRect()
-      const frame = pageBody.getBoundingClientRect()
-      if (bounds.bottom > frame.bottom - 9) pageBody.scrollTop += bounds.bottom - frame.bottom + 9
-      else if (bounds.top < frame.top + 9) pageBody.scrollTop += bounds.top - frame.top - 9
+      if (!restored && !keepScroll) {
+        const bounds = aim.getBoundingClientRect()
+        const frame = pageBody.getBoundingClientRect()
+        if (bounds.bottom > frame.bottom - 9) pageBody.scrollTop += bounds.bottom - frame.bottom + 9
+        else if (bounds.top < frame.top + 9) pageBody.scrollTop += bounds.top - frame.top - 9
+      }
     }
   }
+  if (restored) {
+    pageBody.scrollTop = restored.top
+    const rail = pageBody.querySelector('.members')
+    if (rail) rail.scrollLeft = restored.left
+    const input = pageBody.querySelector('#query, #sectName')
+    if (input && restored.draft !== undefined) input.value = restored.draft
+    const source =
+      restored.focus && sheet.querySelector(`[data-act="${CSS.escape(restored.focus)}"]:not(:disabled)`)
+    ;(source || sheet.querySelector('#heading')).focus({ preventScroll: true })
+  } else if (entered) sheet.querySelector('#heading').focus({ preventScroll: true })
 }
 
 function feedback(text, route = screen) {
@@ -896,11 +951,6 @@ document.addEventListener('click', (event) => {
     }
     case 'list':
     case 'roster':
-      if (screen === 'person' && act === 'roster') {
-        mode = ''
-        show('roster')
-        break
-      }
       mode = arg ?? ''
       page = 0
       bulk = false
@@ -917,20 +967,19 @@ document.addEventListener('click', (event) => {
       if (mode !== 'party') {
         const member = s.roster.find((x) => x.id === n)
         if (relate(s, d, member, mode === 'teacher' ? 'teacher' : 'tea')) {
-          mode = ''
           save()
-          show('relations')
+          goBack()
         } else toast(v.blocked)
         break
       }
-      mode = ''
     // Party selection shares the same swap rule as the three formation slots.
     case 'swap': {
       const prev = s.party.indexOf(n)
       if (prev >= 0) s.party[prev] = s.party[slot]
       s.party[slot] = n
       save()
-      show('journey', true)
+      if (act === 'select') goBack()
+      else show('journey', true)
       break
     }
     case 'tie':
@@ -947,13 +996,16 @@ document.addEventListener('click', (event) => {
       } else toast(v.blocked)
       break
     case 'path':
-      if (n !== d.path && (d.path === 0 || s.jade >= 80)) {
-        if (d.path !== 0) s.jade -= 80
-        d.path = n
-        trace(s, d, v.changedPath(name, v.paths[n]))
-        feedback(v.changedPath(name, v.paths[n]))
-      }
+      pathChoice = previewPath(s, d, n)
+      if (pathChoice) show('confirmPath')
       break
+    case 'applyPath': {
+      const message = confirmPath(s, d, pathChoice)
+      if (message) save(message)
+      goBack()
+      if (message) toast(message)
+      break
+    }
     case 'promote':
       if (promote(s, d)) feedback(name + ' · ' + v.promoted(v.posts[d.post]))
       break
@@ -980,6 +1032,7 @@ document.addEventListener('click', (event) => {
     case 'fly':
       if (ascend(s, d)) {
         recap = null
+        menus.refresh(s.roster)
         chime(true)
         feedback(v.ascended(name), 'legacy')
       }
@@ -993,6 +1046,7 @@ document.addEventListener('click', (event) => {
       report = retreat(s, n)
       if (report) {
         recap = null
+        menus.refresh(s.roster)
         save(v.stop(report.elapsed, report.promoted))
         show('time')
       }
@@ -1013,7 +1067,12 @@ document.addEventListener('click', (event) => {
       break
     case 'omen': {
       const line = resolveOmen(s, arg)
-      if (line) feedback(line, 'world')
+      if (line) {
+        save(line)
+        if (screen === 'result') goBack()
+        else show('world', true)
+        toast(line)
+      }
       break
     }
     case 'attack':
@@ -1023,6 +1082,9 @@ document.addEventListener('click', (event) => {
         save(t.chose(v.nodes[locationId], result.gather ? v.gathered : result.won ? v.victory : v.loss))
         show(result.gather || s.reduced || shortMotion.matches ? 'result' : 'battle')
       }
+      break
+    case 'back':
+      goBack()
       break
     case 'close':
       sheet.close()
@@ -1067,17 +1129,14 @@ document.addEventListener('click', (event) => {
       break
     }
     case 'person':
-      // Back buttons keep the current disciple. Only a portrait or a roster row supplies an ID.
-      if (arg !== undefined && screen !== 'roster') {
-        filter = 'all'
-        query = ''
-        page = 0
-        sort = 'join'
-        bulk = false
-      }
       mode = ''
-      if (arg !== undefined) selected = n
+      selected = n
       show('person')
+      break
+    case 'library':
+    case 'arena':
+      if (sheet.open && screen === 'journey') selected = s.party[slot]
+      show(act)
       break
     case 'pick':
       selected = n
@@ -1211,8 +1270,16 @@ picker.onchange = async () => {
 sheet.addEventListener('click', (e) => {
   if (e.target === sheet) sheet.close()
 })
+sheet.addEventListener('cancel', (event) => {
+  if (!menus.previous) return
+  event.preventDefault()
+  goBack()
+})
 sheet.addEventListener('close', () => {
   if (sheet.open) return
+  menus.clear()
+  pathChoice = null
+  mode = ''
   playback?.stop()
   playback = undefined
   screen = ''

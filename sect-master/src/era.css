@@ -8,26 +8,25 @@
   gap: 9px;
 }
 .orders button {
-  border: 1px solid #e9cf88b8;
-  color: #fff2cc;
-  border-radius: 3px 22px 22px 3px;
+  border: var(--rim);
+  color: #155c51;
+  border-radius: 18px;
   font: bold 16px var(--serif);
   letter-spacing: 2px;
-  text-shadow: 0 1px 3px #092124;
-  background: linear-gradient(110deg, #0c282bfa, #174f4ce0);
-  padding: 6px 13px 6px 7px;
-  box-shadow: 0 3px 8px #01212250;
+  background: var(--porcelain);
+  padding: 6px 14px 6px 10px;
+  box-shadow: var(--lift);
   gap: 7px;
 }
 .orders .ico {
   width: 23px;
   height: 23px;
-  color: var(--gold);
+  color: currentColor;
 }
 .orders .alert,
 .body button.warning {
-  background: #8b3020;
-  color: #fff0b8;
+  background: #ffeddd;
+  color: #a93821;
   font-size: 14px;
 }
 .body button.warning {
@@ -44,10 +43,10 @@
 .filters input {
   padding: 8px;
   color: var(--pine);
-  background: #fff9e8;
+  background: white;
   font-family: inherit;
-  border: 1px solid #b6a375;
-  border-radius: 5px;
+  border: 1px solid #b5d9ce;
+  border-radius: 12px;
   min-width: 0;
   width: 100%;
   font-size: 14px;
@@ -59,12 +58,29 @@
   font-size: 14px;
   padding: 5px 8px;
 }
-.summaryline {
-  margin: 12px 0;
+.quick-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.18fr 1.18fr;
+  gap: 8px;
+  margin: 18px 0 12px;
 }
-.body .summaryline button {
+.body .quick-actions button {
+  padding: 6px;
   font-size: 14px;
-  padding: 6px 10px;
+  gap: 4px;
+  border-color: #c5e4db;
+}
+.quick-actions button:nth-child(-n + 2) {
+  background: #ddf8ef;
+  color: #075d52;
+}
+.quick-actions button:nth-child(2) {
+  color: #81501c;
+  background: #fff2d9;
+  border-color: #f2d8a3;
+}
+.quick-actions .ico {
+  stroke-width: 2.4;
 }
 .paths {
   display: grid;
@@ -80,9 +96,58 @@
   margin-top: 4px;
   font-weight: 400;
 }
+.body .paths button.on {
+  position: relative;
+  background: #d9f8ed;
+  border-color: #48ae96;
+  color: #115847;
+}
+.paths .check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 17px;
+  height: 17px;
+  color: var(--pine);
+  stroke-width: 3;
+}
+.path-choice .line {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+}
+.body .path-choice h3 {
+  font-size: clamp(16px, 4.7vw, 22px);
+  text-wrap: balance;
+}
+.path-comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+  margin: 18px 0;
+}
+.path-comparison > div {
+  align-self: stretch;
+  padding: 12px;
+  background: #f0f4ef;
+  border-radius: 14px;
+}
+.path-comparison > div:last-child {
+  background: linear-gradient(145deg, #e4fff1, #d7f3ef);
+  color: var(--pine);
+}
+.path-comparison p {
+  margin: 0;
+}
+.path-comparison b {
+  font: bold 21px/1.7 var(--serif);
+}
+.path-choice .actions button {
+  flex: 1;
+}
 .body details {
   padding: 10px 0;
-  border-bottom: 1px solid #b8a27266;
+  border-bottom: 1px solid var(--line);
 }
 .body summary {
   cursor: pointer;
@@ -101,18 +166,16 @@ dialog[data-view='world'] .body {
   position: relative;
   background: var(--atlas) center/100% 100% no-repeat;
   min-height: 440px;
-  box-shadow: inset 0 0 36px #042b30a8;
+  box-shadow: inset 0 0 24px #e6ffed77;
 }
 .landscape button.pin {
   position: absolute;
   transform: translate(-50%, -50%);
   white-space: nowrap;
-  background: linear-gradient(#0e3d3bf7, #092b2dfc);
-  border: 1px solid #ebd298;
-  color: #fff0c3;
-  box-shadow:
-    0 0 0 2px #133436,
-    0 5px 14px #091e22ac;
+  background: var(--porcelain);
+  border: var(--rim);
+  color: var(--ink);
+  box-shadow: var(--lift);
   border-radius: 25px;
   letter-spacing: 0.08em;
   font: bold clamp(14px, 1.3vw, 20px) var(--serif);
@@ -124,38 +187,38 @@ dialog[data-view='world'] .body {
   width: 7px;
   height: 7px;
   margin-right: 6px;
-  border: 1px solid #f3d995;
+  border: 1px solid #28a691;
   transform: rotate(45deg);
 }
 .landscape button.active,
 .body .landscape button.pin:hover {
-  color: #362518;
-  background: linear-gradient(#fff6c2, #e0b866);
-  border-color: #fff6cd;
+  color: #713614;
+  background: linear-gradient(#fff8cc, #ffdf9b);
+  border-color: #fff8e2;
   box-shadow:
-    0 0 0 2px #78501b,
-    0 0 24px #ffeb9b;
+    0 0 0 2px #e89a43,
+    0 0 18px #ffedab;
 }
 .landscape .pin.active:before {
   background: #983624;
   border-color: #983624;
 }
 .landscape .pin.invader {
-  background: #852e1e;
-  color: #fff6d6;
+  background: #ffe9de;
+  color: #a1331c;
 }
 .dispatch {
   padding: 14px 20px;
-  border-left: 2px solid #b5995c;
-  background: linear-gradient(155deg, #fffbed, #f6e8c5);
+  border-left: 1px solid var(--line);
+  background: linear-gradient(155deg, #f2fdf8, #fffef7);
 }
 .dispatch .line:first-child {
   font-size: 14px;
-  border-bottom: 1px solid #baa577;
+  border-bottom: 1px solid var(--line);
   padding-bottom: 12px;
   margin-bottom: 14px;
   gap: 6px;
-  color: #735023;
+  color: var(--muted);
 }
 .dispatch .actions {
   gap: 7px;
@@ -327,7 +390,7 @@ dialog[data-view='battle'] footer {
   }
   .dispatch {
     border-left: none;
-    border-top: 2px solid #b5995c;
+    border-top: 1px solid var(--line);
   }
 }
 @media (max-width: 730px) {
@@ -398,10 +461,13 @@ dialog[data-view='battle'] footer {
   .dispatch .actions button {
     font-size: 13px;
   }
-  .body .summaryline {
-    gap: 5px;
+  .quick-actions {
+    grid-template-columns: repeat(2, 1fr);
+    margin-top: 13px;
+    gap: 6px;
   }
-  .body .summaryline button {
+  .body .quick-actions button {
+    min-height: 38px;
     font-size: 13px;
     padding: 5px;
   }
@@ -413,10 +479,6 @@ dialog[data-view='battle'] footer {
   }
   .head h2 {
     letter-spacing: 0.06em;
-  }
-  .head h2:before,
-  .head h2:after {
-    margin: 0 5px;
   }
   .resources b {
     font-variant-numeric: tabular-nums;
@@ -433,7 +495,8 @@ dialog[data-view='battle'] footer {
   border-radius: 30px;
   padding: 0 14px 0 11px;
   gap: 5px;
-  background: linear-gradient(180deg, #2c6458, #123e38);
+  background: linear-gradient(135deg, #fff9df, #fffef6);
+  color: #85501d;
 }
 .handbook b {
   font: 700 17px var(--serif);
@@ -450,16 +513,13 @@ dialog[data-view='battle'] footer {
   gap: 17px;
   width: min(418px, 37vw);
   padding: 10px 18px;
-  color: #183e35;
-  background: linear-gradient(105deg, #e5c285 0, #f8edce 11%, #fff7df 72%, #f0deaf);
-  border: 1px solid #fcebc0;
-  border-radius: 7px;
+  color: var(--ink);
+  background: linear-gradient(110deg, #f3fffa, #fffef9 60%, #f2fff8);
+  border: var(--rim);
+  border-radius: 20px;
   box-shadow:
-    inset 0 0 0 3px #e4cfa6,
-    inset 0 0 0 4px #9e784a,
-    0 0 0 2px #143f38,
-    0 0 0 3px #d6b873,
-    0 8px 16px #061d2596;
+    inset 0 0 0 2px #b1e2ce8f,
+    var(--lift);
 }
 
 .guide-crane {
@@ -499,7 +559,7 @@ dialog[data-view='battle'] footer {
 }
 .lesson-title button {
   min-height: 29px;
-  color: #8c3b20;
+  color: var(--pine);
   font: 700 17px/1.2 var(--serif);
 }
 .lesson-title .ico {
@@ -510,7 +570,7 @@ dialog[data-view='battle'] footer {
   font:
     13px/1.2 'Microsoft YaHei',
     sans-serif;
-  color: #615836;
+  color: var(--muted);
   padding: 0 0 0 6px;
 }
 .lesson-title button:hover {
@@ -524,11 +584,11 @@ dialog[data-view='battle'] footer {
 }
 .coach .go-guide,
 .lesson-note .go-guide {
-  color: #fff3cb;
+  color: white;
   font-weight: 700;
-  background: linear-gradient(#23685d, #13483f);
-  border: 1px solid #0d443a;
-  border-radius: 4px;
+  background: var(--jade);
+  border: 1px solid #127768;
+  border-radius: 18px;
   padding: 6px 13px;
   font-size: 14px;
   margin-block: 2px;
@@ -555,9 +615,9 @@ body:has(.tutoring) > #notice {
 #hud .turn.guide-target,
 #hud nav .guide-target span,
 #hud .disciples .guide-target .ring {
-  outline: 3px solid #fff1a7;
-  outline-offset: 6px;
-  filter: drop-shadow(0 0 8px #ffb42b);
+  outline: 3px solid #ffe49d;
+  outline-offset: 5px;
+  filter: drop-shadow(0 0 6px #ffa230);
 }
 #hud .guide-target:not(.go-guide):before {
   content: '';
@@ -600,11 +660,11 @@ body:has(.tutoring) > #notice {
   align-items: center;
   gap: 12px;
   padding: 8px 17px;
-  color: #163a33;
+  color: var(--ink);
   font-size: 14px;
   line-height: 1.6;
-  background: linear-gradient(105deg, #f3d9a2, #fcf3d8);
-  border-bottom: 1px solid #b99253;
+  background: linear-gradient(105deg, #fff3d9, #fffbee);
+  border-bottom: 1px solid #fae4bf;
 }
 .lesson-note div {
   flex: 1;
@@ -616,18 +676,18 @@ body:has(.tutoring) > #notice {
 }
 .body button.guide-target {
   position: relative;
-  background: linear-gradient(#1b7062, #12493e);
-  color: #fff1bf;
-  border: 1px solid #a67834;
-  outline: 2px solid #ce892d;
+  background: var(--jade);
+  color: white;
+  border: 1px solid #167b6c;
+  outline: 2px solid #ebad49;
   outline-offset: 2px;
-  box-shadow: inset 0 0 0 2px #f8db8966;
+  box-shadow: 0 0 8px #f7b0456e;
   scroll-margin: 10px;
 }
 .body button.row.guide-target {
-  background: #f8e7b4;
+  background: #fff5d9;
   padding: 12px;
-  border-radius: 4px;
+  border-radius: 12px;
   color: #0a443a;
 }
 .body button.row.guide-target:hover {
@@ -649,10 +709,10 @@ body:has(.tutoring) > #notice {
 
 .manual-now,
 .graduation {
-  background: linear-gradient(108deg, #eedcae, #fbf3d7);
+  background: linear-gradient(108deg, #e3f8ef, #fff9e6);
   padding: 12px 16px;
   margin-top: 14px;
-  border-left: 3px solid #bd8941;
+  border-radius: 15px;
   font-size: 15px;
 }
 .manual-now .actions {
@@ -668,7 +728,7 @@ body:has(.tutoring) > #notice {
   align-items: flex-start;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid #d3c29c;
+  border-bottom: 1px solid var(--line);
 }
 .lessons li > span {
   flex: none;
@@ -682,8 +742,8 @@ body:has(.tutoring) > #notice {
   font: italic 16px Georgia;
 }
 .lessons li[aria-current] span {
-  background: #176055;
-  color: #fff3ca;
+  background: var(--jade);
+  color: white;
 }
 .lessons li[aria-current] b {
   color: #954722;
@@ -695,7 +755,7 @@ dialog[data-view='help'] summary {
 .graduation {
   margin-top: 0;
   text-align: center;
-  border: 1px solid #bf9450;
+  border: 1px solid var(--line);
 }
 .graduation .yield {
   justify-content: center;
@@ -913,8 +973,8 @@ dialog[data-view='help'] summary {
   isolation: isolate;
   border-radius: 5px;
   box-shadow:
-    0 0 0 1px #836938,
-    inset 0 0 0 3px #fad9956b;
+    0 0 0 1px #b4d8c9,
+    inset 0 0 0 2px #fafffa6b;
 }
 .welcome-art {
   background: var(--homecoming) 55% 41% / cover;
@@ -942,7 +1002,7 @@ dialog[data-view='help'] summary {
   }
 }
 .challenge {
-  background: #0d3736;
+  background: #e3f5ef;
   display: flex;
   align-items: center;
   height: clamp(100px, 19vh, 160px);
@@ -989,14 +1049,29 @@ dialog[data-view='help'] summary {
   aspect-ratio: 1;
   background: var(--scene) calc(1.2 * var(--x) - 10%) calc(1.45 * var(--y) - 22.5%) / 600% auto;
   border-radius: 50%;
-  border: 2px solid #fff3c9;
+  border: 2px solid #fffef3;
   box-shadow:
-    0 0 0 1px #a08048,
-    0 3px 6px #6949172b;
+    0 0 0 1px #9fcfbd,
+    0 3px 8px #467c6a29;
+}
+/* Keep all three teachings within reach on a typical laptop. */
+@media (min-width: 551px) and (min-height: 521px) and (max-height: 780px) {
+  [data-view='library'] .body {
+    padding-block: 13px;
+  }
+  [data-view='library'] .place-head .vista {
+    width: 96px;
+  }
+  [data-view='library'] .body hr {
+    margin: 11px 0;
+  }
+  [data-view='library'] .body .row {
+    padding-block: 10px;
+  }
 }
 .place-head .vista {
   width: min(27%, 128px);
-  border-radius: 5px;
+  border-radius: 24px 8px;
 }
 .place-head > div {
   flex: 1;
@@ -1074,21 +1149,21 @@ dialog[data-view='help'] summary {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(95deg, #07242d 0%, #09272e 19%, #0a3135c9 34%, transparent 67%);
+  background: linear-gradient(95deg, #e3f7f0 0%, #effef8 19%, #e1f8eecc 34%, transparent 67%);
   z-index: -1;
 }
 .body .challenge h3 {
   font: 700 clamp(21px, 3.4vw, 32px) / 1.5 var(--serif);
   letter-spacing: 0.12em;
   margin: 0;
-  color: #fff4ce;
+  color: #184d47;
 }
 .body .challenge small {
-  color: #e6c277;
+  color: #88441e;
   letter-spacing: 0.2em;
 }
 .body .challenge b {
-  color: #f0e4ce;
+  color: #193d3b;
   font-size: 14px;
 }
 .breakthrough {
@@ -1101,23 +1176,23 @@ dialog[data-view='help'] summary {
   gap: 34px;
   min-height: 154px;
   background:
-    radial-gradient(ellipse at 29% 73%, #8deae388, transparent 44%),
-    linear-gradient(110deg, #011631ab, #06372fdf 70%),
+    radial-gradient(ellipse at 27% 65%, #fff5a899, transparent 46%),
+    linear-gradient(110deg, #e2fffc65, #e3fff4f2 58%, #fffbe9ea),
     var(--scene) center 30% / cover;
 }
 .breakthrough b {
-  color: #fff1bb;
+  color: #135b50;
   letter-spacing: 0.06em;
   display: block;
   font: 700 clamp(18px, 3vw, 24px) / 1.45 var(--serif);
 }
 .breakthrough div > span:not(.face) {
   display: block;
-  color: #e8faea;
+  color: var(--ink);
   margin-top: 6px;
 }
 .breakthrough strong {
-  color: #ffdb79;
+  color: #a84c16;
   margin-left: 4px;
 }
 .mandala {
@@ -1214,7 +1289,7 @@ dialog[data-view='help'] summary {
     width: 92%;
   }
   .challenge:after {
-    background: linear-gradient(95deg, #07242d, #09272ed9 35%, transparent 65%);
+    background: linear-gradient(95deg, #e5f9f3, #eafef4ed 36%, transparent 70%);
   }
   .challenge {
     height: 96px;

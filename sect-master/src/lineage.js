@@ -101,6 +101,28 @@ export function trace(s, d, line) {
   d.trace.unshift(date(s.month) + ' · ' + line)
   d.trace.length = Math.min(8, d.trace.length)
 }
+
+export const switchFee = 80
+
+// Previewing a path must not touch the disciple, the treasury or the log.
+export function previewPath(s, d, to) {
+  if (!Number.isInteger(to) || to < 1 || to >= v.paths.length || d.path === to) return null
+  const fee = d.path === 0 ? 0 : switchFee
+  if (s.jade < fee) return null
+  return { id: d.id, from: d.path, to, fee }
+}
+
+export function confirmPath(s, d, choice) {
+  if (!choice || choice.id !== d.id || choice.from !== d.path) return false
+  const offer = previewPath(s, d, choice.to)
+  if (!offer || offer.fee !== choice.fee) return false
+  s.jade -= offer.fee
+  d.path = offer.to
+  const message = v.changedPath(nameOf(d.id), v.paths[d.path], offer.from)
+  trace(s, d, message)
+  return message
+}
+
 export function promote(s, d) {
   const fee = 60 * (d.post + 1)
   if (d.post >= 3 || d.rank < nextPost[d.post] || s.jade < fee) return false

@@ -1,0 +1,1047 @@
+import {
+  identity,
+  nameOf,
+  ageOf,
+  lifespan,
+  canAscend,
+  estateKeys,
+  estateFee,
+  relate,
+  ascend,
+  promote,
+  succeed,
+  nextPost,
+  trace,
+} from './lineage.js'
+import {
+  opposing,
+  sites,
+  defence,
+  invasion,
+  envoy,
+  secret,
+  battle,
+  resolveOmen,
+  construction,
+  equip,
+  trainPet,
+} from './jianghu.js'
+import atlas from '../assets/world.webp'
+import encounter from '../assets/dragon.webp'
+import {
+  newGame,
+  readSave,
+  jobs,
+  buildings,
+  resources,
+  skills,
+  intake,
+  retreat,
+  need,
+  capacity,
+  price,
+  siteCap,
+  recruitCost,
+  learnCost,
+  upgrade,
+  learn,
+  forge,
+  brew,
+  renown,
+  brewCost,
+  advanceCost,
+  chance,
+  strength,
+  partyPower,
+  target,
+  monthly,
+  harvest,
+  choices,
+  affordable,
+  nextMonth,
+  resolveEvent,
+  advance,
+  recruit,
+  trial,
+  maxRank,
+} from './game.js'
+import {
+  escapeHTML as esc,
+  ui as t,
+  people,
+  v4 as v,
+  places,
+  item,
+  books,
+  jobsText,
+  date,
+  season,
+  tier,
+  realm,
+  trials,
+  enemies,
+  tales,
+} from './copy.js'
+import { icon } from './icons.js'
+import { animateMountain } from './mountain.js'
+import mountain from '../assets/mountain.webp'
+import portraits from '../assets/disciples.webp'
+import { offerReload } from '../../shared/media.ts'
+
+const key = 'sect-master.v4'
+const sheet = document.querySelector('#sheet'),
+  hud = document.querySelector('#hud'),
+  notice = document.querySelector('#notice')
+const view = document.querySelector('#view'),
+  picker = document.querySelector('#import')
+const pan = document.querySelector('#pan'),
+  hills = document.querySelector('#hills')
+const shortMotion = matchMedia('(prefers-reduced-motion: reduce)')
+let s = newGame(),
+  storageError = false,
+  unreadable = false,
+  selected = 0,
+  slot = 0,
+  screen = '',
+  result,
+  recap,
+  imported
+let toastClock, audio, battleClock
+try {
+  const raw = localStorage.getItem(key) ?? localStorage.getItem('sect-master.v1')
+  if (raw) {
+    try {
+      s = readSave(raw)
+    } catch {
+      unreadable = true
+    }
+  }
+} catch {
+  storageError = true
+}
+
+selected = s.roster[0].id
+let locationId = 6,
+  mode = '',
+  query = '',
+  filter = 'all',
+  sort = 'join',
+  page = 0,
+  bulk = false,
+  report
+document.documentElement.style.setProperty('--atlas', `url("${atlas}")`)
+document.documentElement.style.setProperty('--encounter', `url("${encounter}")`)
+hills.onerror = () => offerReload(mountain)
+hills.src = mountain
+document.documentElement.style.setProperty('--faces', `url("${portraits}")`)
+document.documentElement.style.setProperty('--scene', `url("${mountain}")`)
+const pre = new Image()
+pre.onerror = () => offerReload(portraits)
+pre.src = portraits
+const markers = {
+  hall: [53, 26],
+  library: [23, 42],
+  furnace: [81, 42],
+  arena: [49, 57],
+  garden: [26, 76],
+  gate: [74, 77],
+}
+const nav = ['roster', 'build', 'world', 'journey', 'history']
+const names = { ...t, ...v, ...Object.fromEntries(buildings.map((k) => [k, places[k][0]])) }
+
+const face = (id) => {
+  const i = identity(id).portrait
+  return `<span class="face" style="background-position:${(i % 3) * 50}% ${Math.floor(i / 3) * 50}%"></span>`
+}
+const amounts = (values, sign = true) =>
+  Object.entries(values)
+    .filter(([, v]) => v)
+    .map(([k, v]) => `<span class="amt">${item[k]} ${sign && v > 0 ? '+' : ''}${v}</span>`)
+    .join('')
+const button = (act, label, style = '', disabled = false) =>
+  `<button type="button" data-act="${act}" class="${style}" ${disabled ? 'disabled' : ''}>${label}</button>`
+const cost = (k, v) => `<span class="cost ${s[k] < v ? 'poor' : ''}">${icon(k)}${v}</span>`
+function filtered() {
+  const student = mode === 'teacher' ? s.roster.find((d) => d.id === selected) : null
+  const list = s.roster.filter((d) => {
+    if (query && !nameOf(d.id).includes(query)) return false
+    if (student && (d.id === selected || d.post < 1 || d.rank <= student.rank)) return false
+    if (mode === 'friend' && (d.id === selected || d.peer !== null)) return false
+    return (
+      filter === 'all' ||
+      filter === d.job ||
+      filter === String(d.post) ||
+      (filter === 'ready' && d.xp === need(d) && d.rank < maxRank)
+    )
+  })
+  if (sort === 'power') list.sort((a, b) => strength(b) - strength(a))
+  if (sort === 'age') list.sort((a, b) => lifespan(a) - ageOf(s, a) - (lifespan(b) - ageOf(s, b)))
+  return list
+}
+const title = () => esc(s.title || t.sect)
+function toast(text) {
+  ;(sheet.open ? sheet : document.body).append(notice)
+  notice.textContent = text
+  notice.classList.add('show')
+  clearTimeout(toastClock)
+  toastClock = setTimeout(() => {
+    notice.classList.remove('show')
+    notice.textContent = ''
+  }, 2000)
+}
+function save(message) {
+  if (message) {
+    s.log.unshift(date(s.month) + '    ' + message)
+    s.log.length = Math.min(s.log.length, 60)
+  }
+  if (!unreadable) {
+    try {
+      localStorage.setItem(key, JSON.stringify(s))
+      storageError = false
+    } catch {
+      storageError = true
+    }
+  }
+  render()
+}
+function chime(success = false) {
+  if (s.muted || !window.AudioContext) return
+  audio ??= new AudioContext()
+  if (audio.state === 'suspended') audio.resume().catch(() => {})
+  ;(success ? [392, 523.25, 659.25, 784] : [523.25, 783.99]).forEach((pitch, i) => {
+    const o = audio.createOscillator(),
+      g = audio.createGain(),
+      when = audio.currentTime + i * (success ? 0.13 : 0.06)
+    o.frequency.value = pitch
+    g.gain.setValueAtTime(0.001, when)
+    g.gain.exponentialRampToValueAtTime(0.05, when + 0.01)
+    g.gain.exponentialRampToValueAtTime(0.0001, when + (success ? 1 : 0.35))
+    o.connect(g).connect(audio.destination)
+    o.start(when)
+    o.stop(when + 1.1)
+  })
+}
+function render() {
+  if (!s.roster.some((d) => d.id === selected)) selected = s.roster[0].id
+  const power = partyPower(s, s.party),
+    required = target(s),
+    complete = s.stage >= trials.length
+  view.dataset.season = Math.floor(s.month / 3) % 4
+  document.body.classList.toggle('still', s.reduced || shortMotion.matches)
+  document.querySelector('#sites').innerHTML = buildings
+    .map((k) => {
+      const [x, y] = markers[k]
+      const dot =
+        (k === 'gate' && s.roster.length < capacity(s)) ||
+        (k === 'furnace' && s.pill === 0 && s.herb >= brewCost(s))
+      return `<button data-act="${k}" class="marker ${dot ? 'dot' : ''}" style="left:${x}%;top:${y}%" aria-label="${names[k]} ${tier(s.level[k])}"><span>${names[k]}</span><small>${s.level[k]}</small></button>`
+    })
+    .join('')
+  const hudTeam = s.roster.slice(0, 4)
+  hud.innerHTML = `
+    <header>
+      ${button('hall', `<i class="crest">${icon('crest')}</i><span><strong>${title()}</strong><small>${date(s.month)} <b>${season(s.month)}</b></small></span>`, 'brand')}
+      <button class="resources" data-act="stats" aria-label="${t.info}">${resources.map((k) => `<span>${icon(k)}<span>${item[k]}</span><b>${v.shortAmount(s[k])}</b></span>`).join('')}</button>
+      <aside>${[
+        ['help', 'help'],
+        ['sound', s.muted ? 'mute' : 'sound'],
+        ['settings', 'settings'],
+      ]
+        .map(
+          ([act, ic]) =>
+            `<button class="circle" data-act="${act}" aria-label="${act === 'sound' ? (s.muted ? t.sound : t.mute) : t[act]}">${icon(ic)}</button>`
+        )
+        .join('')}</aside>
+    </header>
+    <button class="quest" data-act="journey">
+      <small>${icon('star')}${t.progress} <i>${s.stage}/10</i></small>
+      <strong>${complete ? t.end : trials[s.stage]}${icon('more')}</strong>
+      ${complete ? '' : `<div class="bar"><i style="width:${Math.min(100, (power * 100) / required)}%"></i></div><span>${t.strength(power, required)}</span>`}
+    </button>
+
+    <div class="orders">${button('time', icon('history') + v.time)}${button(s.assault !== null ? 'warning' : 'legacy', icon(s.assault !== null ? 'arena' : 'crest') + (s.assault !== null ? v.watch : v.legacy), s.assault !== null ? 'alert' : '')}</div>
+    <div class="disciples">
+      ${hudTeam.map((d) => button('person:' + d.id, `<span class="ring" style="--percent:${(100 * d.xp) / need(d)}%">${face(d.id)}</span><b>${nameOf(d.id)}</b><small>${d.xp >= need(d) ? t.pending : jobsText[d.job]}</small>`, d.xp >= need(d) ? 'ripe' : '')).join('')}
+      ${button(s.roster.length > 4 ? 'roster' : 'gate', icon(s.roster.length > 4 ? 'roster' : 'plus') + `<b>${s.roster.length > 4 ? t.rosterShort : t.recruit}</b>`, 'extra')}
+    </div>
+    <button data-act="${s.pending !== null ? 'event' : 'history'}" class="message">
+      <span>${icon(s.pending !== null ? 'event' : 'history')}${s.pending !== null ? t.event : t.history} ${icon('more')}</span>
+      <p>${s.pending !== null ? tales[s.pending][0] : esc(s.log[0]?.split('    ').at(-1) ?? t.welcome)}</p>
+    </button>
+    <nav aria-label="${t.nav}">${nav.map((k) => button(k, `<span>${icon(k)}</span>${names[k]}`, (k === 'world' && s.assault !== null) || (k === 'journey' && !complete && power >= required && s.month !== s.lastTrial) ? 'dot' : '')).join('')}</nav>
+    <button class="turn" data-act="next"><span>${icon(s.pending !== null ? 'event' : 'next')}<b>${s.pending !== null ? t.act + t.event : t.finish}</b></span></button>
+    <div class="swipe">‹　${t.pan}　›</div>
+    ${storageError || unreadable ? button('settings', unreadable ? t.invalid : t.storage, 'storage') : ''}`
+}
+function members(active) {
+  return `<div class="members">${s.roster
+    .filter((m, i) => i < 8 || m.id === active)
+    .map((d) => button('pick:' + d.id, face(d.id) + nameOf(d.id), d.id === active ? 'on' : ''))
+    .join('')}</div>`
+}
+function omenPanel() {
+  if (!s.omen) return ''
+  const { zone, id } = s.omen
+  const [title, story] = v.omens[zone]
+  const d = s.roster.find((m) => m.id === id)
+  return `<div class="tale"><h3>${title}</h3><p>${story(nameOf(id))}</p><small>${v.omenHint}</small>
+   <div class="actions">${button('omen:keep', v.extend, 'primary', d.extension >= 30)}${button('omen:share', v.share(2 + zone))}</div></div>`
+}
+function show(route, keepScroll = false) {
+  clearTimeout(battleClock)
+  const old = keepScroll ? sheet.querySelector('.body')?.scrollTop : 0
+  screen = route
+  sheet.dataset.view = route
+  const d = s.roster.find((p) => p.id === selected) ?? s.roster[0]
+  const id = d.id,
+    p = identity(id).profile,
+    [mind, body, luck, apt] = identity(id).stats
+  let heading = names[route],
+    content = '',
+    back = '',
+    symbol = route
+  if (route === 'roster') {
+    heading = mode === 'teacher' ? v.mentor : mode === 'friend' ? v.friend : mode === 'party' ? v.troops : t.status
+    back = mode === 'party' ? 'journey' : mode ? 'relations' : ''
+    const list = filtered()
+    const pages = Math.max(1, Math.ceil(list.length / 10))
+    page = Math.min(page, pages - 1)
+    const filters = [['all', v.all], ['ready', t.pending], ...Object.entries(jobsText), ...Object.entries(v.posts)]
+    const order = [
+      ['join', v.byJoin],
+      ['power', v.byPower],
+      ['age', v.byAge],
+    ]
+    content =
+      (mode
+        ? ''
+        : `<div class="line"><b>${t.cap(s.roster.length, capacity(s))}</b>${button('bulk', v.batch, bulk ? 'on' : '')}${button('gate', t.recruitNow, 'primary')}</div>`) +
+      `<form class="filters"><select id="filter" aria-label="${v.all}">${filters.map(([key, label]) => `<option value="${key}" ${filter === key ? 'selected' : ''}>${label}</option>`).join('')}</select><select id="sort" aria-label="${v.byJoin}">${order.map(([key, label]) => `<option value="${key}" ${sort === key ? 'selected' : ''}>${label}</option>`).join('')}</select>
+     <input type="search" maxlength="8" id="query" value="${esc(query)}" placeholder="${v.search}" aria-label="${v.search}"><button>${v.searchGo}</button></form>
+    ${bulk && !mode ? `<p>${v.count(list.length)} · ${v.batchHint}</p><div class="actions mini">${[...jobs, 'auto'].map((k) => button('assign:' + k, jobsText[k] ?? v.match, '', !list.length)).join('')}</div>` : ''}
+    <div class="list">${
+      list
+        .slice(page * 10, page * 10 + 10)
+        .map((m) =>
+          button(
+            (mode ? 'select:' : 'person:') + m.id,
+            `${face(m.id)}<span class="grow"><b>${nameOf(m.id)} · ${realm(m)}</b><small>${s.master === m.id ? t.master : s.heir === m.id ? v.heir : v.posts[m.post]} · ${jobsText[m.job]} · ${t.power} ${strength(m)}</small><span class="bar"><i style="width:${(100 * m.xp) / need(m)}%"></i></span></span><em>${sort === 'age' ? v.life(ageOf(s, m), lifespan(m)) : m.rank === maxRank ? t.max : m.xp === need(m) ? t.pending : m.xp + '/' + need(m)}</em>${icon('more')}`,
+            'row'
+          )
+        )
+        .join('') || `<p>${mode ? v.noCandidate : v.empty}</p>`
+    }</div>
+    ${pages > 1 ? `<div class="line">${button('page:-1', v.prev, '', page === 0)}${v.pager(page + 1, pages)}${button('page:1', v.next, '', page === pages - 1)}</div>` : ''}`
+  } else if (route === 'person') {
+    back = 'roster'
+    symbol = 'roster'
+    heading = t.disciple
+    const ready = d.xp >= need(d) && d.rank < maxRank
+    content = `<div class="profile">${face(id)}<div><h3>${p[0]} <em>${s.master === id ? t.master : realm(d)}</em></h3>
+      <small>${p[1]} · ${v.life(ageOf(s, d), lifespan(d))} · ${p[2]}</small><p>${p[3]}</p></div></div>
+
+      <div class="line summaryline"><b>${v.posts[d.post]} · ${v.paths[d.path]}${s.heir === id ? ' · ' + v.heir : ''}</b>${button('relations', v.relations)}${button('arts', v.arts, 'primary')}</div>
+      <div class="attributes">${[
+        [t.mind, mind],
+        [t.body, body],
+        [t.luck, luck],
+        [t.bond, d.bond],
+        [t.power, strength(d)],
+      ]
+        .map(([label, n]) => `<span>${label}<b>${n}</b></span>`)
+        .join('')}</div>
+      <div class="line"><b>${realm(d)}</b><span>${d.rank === maxRank ? t.max : `${t.xp}　${d.xp} / ${need(d)}`}</span></div>
+      <div class="bar"><i style="width:${d.rank === maxRank ? 100 : (100 * d.xp) / need(d)}%"></i></div>
+      ${ready ? `<div class="actions">${button('advance', t.boost + ' ' + chance(s, d) + '% ' + cost('pill', advanceCost(d)), 'primary', s.pill < advanceCost(d))}${chance(s, d) < 100 ? button('steady', t.plus + ' ' + cost('pill', advanceCost(d) + 1), '', s.pill <= advanceCost(d)) : ''}${button('furnace', t.brew)}</div><p>${t.noLoss}</p>` : ''}
+      <div class="line"><b>${t.busy}</b><small>${t.skillHint(jobsText[apt])}</small></div>
+      <div class="jobs">${jobs.map((j) => button('job:' + j, `${jobsText[j]}<small>${amounts(harvest(s, { ...d, job: j })) || t.top}</small>`, j === d.job ? 'on' : '')).join('')}</div>
+
+      <p>${t.busyHint}</p>
+      ${d.post < 3 ? `<div class="line"><small>${v.promoteNeed(realm({ rank: nextPost[d.post] }), v.posts[d.post + 1])}</small>${button('promote', v.promote + cost('jade', 60 * (d.post + 1)), '', s.jade < 60 * (d.post + 1) || d.rank < nextPost[d.post])}</div>` : ''}
+      <div class="actions">${button('book', v.book)}${s.master !== id && s.heir !== id ? button('nominate', v.nominate) : ''}${canAscend(s, d) ? button('ascend', v.ascend, 'primary') : ''}</div>
+      <div class="actions">${button('library', icon('library') + t.learn)}${button('arena', icon('arena') + t.smith)}${d.rank >= 3 && s.master !== id ? button('inherit', t.transfer, 'primary') : ''}</div>`
+  } else if (route === 'build') {
+    heading = t.build
+    content =
+      button('workshop', icon('build') + v.rebuild, 'primary') +
+      `<div class="list">` +
+      buildings
+        .map((k) =>
+          button(
+            k,
+            `${icon(k)}<span class="grow"><b>${names[k]} · ${tier(s.level[k])}</b><small>${places[k][1]}</small></span>${s.level[k] === siteCap[k] ? t.top : cost('jade', price(s, k))}${icon('more')}`,
+            'row'
+          )
+        )
+        .join('') +
+      '</div>'
+  } else if (buildings.includes(route)) {
+    const l = s.level[route],
+      max = l === siteCap[route],
+      amount = Math.floor(s.herb / brewCost(s))
+    heading = names[route]
+    back = 'build'
+    content = `<div class="line"><h3>${tier(l)}</h3>${button('upgrade:' + route, max ? t.fullLevel : t.upgrade + ' ' + cost('jade', price(s, route)), 'primary', max || price(s, route) > s.jade)}</div><p>${places[route][1]}</p><hr>`
+    if (route === 'hall') {
+      content +=
+        (!max ? `<p>${v.nextCap(capacity({ ...s, level: { hall: l + 1 } }))}</p>` : '') +
+        `<h3>${title()} · ${t.lord(s.generation)}</h3><p>${s.master === null ? t.owner : nameOf(s.master)}　·　${t.cap(s.roster.length, capacity(s))}</p><p>${t.transferInfo}</p>
+        <div class="actions">${button('roster', t.status, 'primary')}${button('gate', t.recruitNow)}${button('legacy', v.legacy)}${button('time', v.time)}${button('settings', t.named)}</div>`
+    }
+    if (route === 'library' || route === 'arena') {
+      content +=
+        members(id) + `<div class="line"><b>${p[0]} · ${realm(d)}</b><span>${t.power} ${strength(d)}</span></div>`
+      if (route === 'library')
+        content +=
+          `<small>${t.bookLvl(l)}</small>` +
+          skills
+            .map((book) => {
+              const n = d.books[book],
+                fee = learnCost(d, book)
+              return `<div class="row"><span class="grow"><b>${books[book][0]} · ${t.book(n)}</b><small>${books[book][1]}</small></span>${button('learn:' + book, n >= l ? (n === 5 ? t.top : t.bookCap) : t.learn + cost('jade', fee), '', n >= l || s.jade < fee)}</div>`
+            })
+            .join('')
+      else
+        content += `<div class="row">${icon('arena')}<span class="grow"><b>${t.blade(d.weapon)}</b><small>${t.smithInfo}</small></span>${button('forge', d.weapon === 5 ? t.top : t.refine + cost('jade', (d.weapon + 1) * 75), 'primary', d.weapon === 5 || s.jade < (d.weapon + 1) * 75)}</div><div class="actions">${button('person:' + id, t.duty)}${button('journey', t.stance)}</div>`
+    }
+    if (route === 'furnace') {
+      content += `<div class="formula">${icon('herb')}${brewCost(s)}　→　${icon('pill')}1</div>
+       <h3>${t.pricePill(brewCost(s))}</h3><p>${t.wait}</p><div class="actions">${button('brew:1', t.make, 'primary', !amount)}${button('brew:' + amount, t.brewAll + ' × ' + amount, '', !amount)}${button('garden', places.garden[0])}</div>`
+    }
+    if (route === 'garden') {
+      content +=
+        `<h3>${t.income}　${amounts({ herb: monthly(s).herb })}</h3><p>${t.busyHint}</p>` +
+        s.roster
+          .slice(0, 10)
+          .map(
+            (m) =>
+              `<div class="row">${face(m.id)}<span class="grow">${nameOf(m.id)} · ${jobsText[m.job]}<small>${amounts({ herb: harvest(s, { ...m, job: 'farm' }).herb })}</small></span>${button('farm:' + m.id, m.job === 'farm' ? t.set : jobsText.farm, '', m.job === 'farm')}</div>`
+          )
+          .join('') +
+        button('furnace', t.brew, 'primary') +
+        button('roster', v.batch)
+    }
+    if (route === 'gate') {
+      const available = people
+          .map((_, i) => i)
+          .filter((i) => !s.retired.includes(i) && !s.roster.some((m) => m.id === i)),
+        full = s.roster.length >= capacity(s)
+      const pool = available.length
+        ? available
+            .slice(s.month % available.length)
+            .concat(available.slice(0, s.month % available.length))
+            .slice(0, 3)
+        : []
+      pool.push(s.nextId)
+      content +=
+        `<div class="line"><b>${t.cap(s.roster.length, capacity(s))}</b>${full && pool.length ? button('hall', places.hall[0]) : ''}</div><p>${full ? (capacity(s) === 1000 ? v.full : t.full) : t.gateHint}</p>` +
+        pool
+          .map(
+            (i) =>
+              `<div class="row">${face(i)}<span class="grow"><b>${nameOf(i)} · ${identity(i).profile[2]}</b><small>${identity(i).profile[1]} · ${t.talent}${jobsText[identity(i).stats[3]]}</small><small>${t.mind} ${identity(i).stats[0]}　${t.body} ${identity(i).stats[1]}　${t.luck} ${identity(i).stats[2]}</small></span>${button('hire:' + i, t.hire + cost('jade', recruitCost(i)), 'primary', full || s.jade < recruitCost(i))}</div>`
+          )
+          .join('') +
+        `<p>${v.batchTip}</p><div class="actions">${[5, 20, 100].map((n) => button('intake:' + n, v.bulk(n), '', full || s.jade < 25)).join('')}</div>`
+    }
+  } else if (route === 'journey') {
+    if (s.stage >= 10) content = `<h3>${t.end}</h3><p>${t.last}</p>` + button('history', t.history)
+    {
+      const power = partyPower(s, s.party),
+        win = power >= target(s),
+        locked = s.lastTrial === s.month
+      content +=
+        s.stage < 10
+          ? `<div class="line"><h3>${t.stage(s.stage)} · ${trials[s.stage]}</h3><b>${enemies[s.stage]}　${target(s)}</b></div>`
+          : ''
+      content += `
+      <div class="formation">${s.party.map((who, i) => button('slot:' + i, face(who) + `<span>${nameOf(who)}<small>${t.formation[i]}</small></span>`, i === slot ? 'on' : '')).join('')}</div>
+      <p>${t.rules}</p><div class="members">${s.roster
+        .slice(0, 8)
+        .map((m) =>
+          button(
+            'swap:' + m.id,
+            face(m.id) + nameOf(m.id) + `<small>${strength(m)}</small>`,
+            s.party[slot] === m.id ? 'on' : ''
+          )
+        )
+        .join('')}</div>
+
+      <div class="actions">${button('list:party', v.pick)}${button('world', v.atlas)}</div>`
+      if (s.stage < 10)
+        content += `<div class="line"><b>${t.strength(power, target(s))}</b><em>${locked ? t.old : win ? t.ready : t.winGoal(target(s) - power)}</em></div>
+      <div class="bar"><i style="width:${Math.min(100, (100 * power) / target(s))}%"></i></div>
+      <p>${!win ? (s.stage === 0 ? t.opening : s.stage === 9 ? t.finalHint : t.early) : ''}</p><div class="actions">${button('library', t.learn)}${button('arena', t.smith)}${button('fight', t.battle, 'primary', locked)}</div>`
+    }
+  } else if (route === 'world') {
+    heading = v.atlas
+    const i = locationId
+    const f = s.factions[i],
+      power = partyPower(s, s.party),
+      locked = s.lastTrip === s.month
+    const pieces = s.visits.filter((n) => n > 0).length
+    const atHome = i === 6
+    const titleNode = atHome ? title() : v.nodes[i]
+    const ours = defence(s, power)
+    content = `<div class="atlas"><div class="landscape">${sites.map(([x, y], k) => `<button style="left:${x}%;top:${y}%" class="pin ${k === i ? 'active' : ''} ${k === s.assault ? 'invader' : ''}" data-act="node:${k}">${k === 6 ? v.home : v.nodes[k]}</button>`).join('')}</div>
+    <div class="dispatch"><div class="line"><b>${v.preview} ${power}</b><b>${v.defense} ${ours}</b><b>${item.ore} ${s.ore}</b></div>
+    ${s.assault !== null ? button('node:' + s.assault, v.warning(v.nodes[s.assault], invasion(s)), 'warning') : ''}
+    <div class="line"><h3>${titleNode}</h3><em>${atHome ? v.war(s.warWins, s.warLosses) : f ? (f.annexed ? v.vassal : v.trust(f.trust) + ' · ' + (f.trust >= 60 ? v.ally : f.trust <= -30 ? v.hostile : v.neutral)) : v.cleared(s.visits[i - 3])}</em></div>`
+    if (atHome) {
+      const step = s.secret ? s.secret + 2 : s.scroll ? 2 : pieces === 3 ? 1 : 0
+      content += `<p>${v.mapHint}</p><hr><b>${v.secretTitle} · ${v.fragment(pieces)}</b><p>${v.secretText[step]}</p>
+     <div class="actions">${step === 1 ? button('secret:open', v.open, 'primary') : step === 2 ? button('secret:light', v.light, 'primary') + button('secret:seal', v.seal) : ''}</div>`
+    } else {
+      content += `<p>${v.descriptions[i]}</p>${!f?.annexed ? `<b>${t.strength(power, opposing[i])}　${power >= opposing[i] ? t.ready : t.winGoal(opposing[i] - power)}</b>` : ''}`
+      if (f)
+        content += f.annexed
+          ? `<p>${v.annexed}</p>`
+          : `<p>${v.diplomacy}</p><div class="actions">${button('gift', s.lastEnvoy === s.month ? v.envoyUsed : v.gift + cost('jade', 60), 'primary', s.lastEnvoy === s.month || f.trust >= 100 || s.jade < 60)}${button('attack', v.conquer, 'danger', locked)}</div>`
+      else
+        content += `<p>${v.safe}</p><div class="actions">${button('attack', v.expedition + ' · ' + v.guardians[i - 3], 'primary', locked)}${button('gather', v.gathers[i - 3], '', locked)}</div>`
+    }
+    content += `${omenPanel()}${locked ? `<p>${v.used}</p>` : ''}<div class="actions">${button('journey', v.troops)}${button('node:6', v.fragment(pieces), pieces === 3 && !s.secret ? 'primary' : '')}</div></div></div>`
+  } else if (route === 'workshop') {
+    back = 'build'
+    const symbols = ['arena', 'crest', 'library', 'garden', 'history', 'journey']
+    content =
+      `<div class="line"><h3>${v.pet(s.beast)}</h3><b>${item.ore} ${s.ore}</b>${button('pet', v.trainPet, 'primary', s.estates.beast <= s.beast || s.ore < 2 || s.herb < 60)}</div><p>${v.petTip}</p>` +
+      estateKeys
+        .map(
+          (k, i) =>
+            `<div class="row">${icon(symbols[i])}<span class="grow"><b>${v.estate[k][0]} · ${s.estates[k] ? tier(s.estates[k]) : v.notBuilt}</b><small>${v.estate[k][1]}</small></span>${button('estate:' + k, s.estates[k] === 5 ? t.top : t.upgrade + cost('jade', estateFee(s, k)), '', s.estates[k] === 5 || s.jade < estateFee(s, k))}</div>`
+        )
+        .join('') +
+      `<div class="actions">${button('world', v.atlas)}${button('roster', t.status)}</div>`
+  } else if (route === 'arts') {
+    back = 'person'
+    const fee = 2 * (d.charm + 1)
+    content = `<div class="line"><h3>${p[0]} · ${v.paths[d.path]}</h3><b>${t.power} ${strength(d)}</b></div><p>${v.pathEffect[0]}</p>
+    <div class="paths">${v.paths
+      .slice(1)
+      .map((label, i) =>
+        button(
+          'path:' + (i + 1),
+          label + `<small>${v.pathEffect[i + 1]}</small>`,
+          d.path === i + 1 ? 'on' : '',
+          d.path !== 0 && d.path !== i + 1 && s.jade < 80
+        )
+      )
+      .join('')}</div><hr>
+    <div class="line"><h3>${v.relic(d.charm)}</h3>${button('craft', v.craft + ' · ' + item.ore + ' ' + s.ore + '/' + fee, 'primary', s.ore < fee || d.charm >= s.estates.forge)}</div><p>${v.craftHint}</p>
+    <div class="actions">${button('workshop', v.workshop)}${button('world', v.atlas)}${button('arena', t.smith)}${button('library', t.learn)}</div>`
+  } else if (route === 'relations') {
+    back = 'person'
+    const peer = d.peer === null ? v.none : nameOf(d.peer)
+    content = `<div class="line"><h3>${p[0]} · ${v.teacher}　${d.teacher === null ? v.none : nameOf(d.teacher)}</h3>${button('list:teacher', v.mentor)}</div>
+    <p>${v.assistant}</p><div class="members">${s.roster
+      .filter((m) => m.teacher === id)
+      .map((m) => button('person:' + m.id, nameOf(m.id)))
+      .join('')}</div><hr>
+    <div class="line"><h3>${d.partner ? v.partner : d.affinity < 0 ? v.rival : v.peer} · ${peer}</h3><em>${v.affinity(d.affinity)}</em></div><p>${v.bondInfo}</p>
+    <div class="actions">${d.peer === null ? button('list:friend', v.friend + cost('jade', 25), 'primary', s.jade < 25) : button('tie:tea', v.social.tea + cost('jade', 25), '', s.jade < 25 || d.affinity === 100) + button('tie:duel', v.social.duel, '', d.partner || d.affinity <= -100) + button('tie:mate', v.social.mate, 'primary', d.partner || d.affinity < 60) + button('tie:separate', v.social.separate, 'danger')}</div>`
+  } else if (route === 'book' || route === 'ascend') {
+    back = 'person'
+    content = `<div class="profile">${face(id)}<div><h3>${p[0]} · ${realm(d)}</h3><p>${v.life(ageOf(s, d), lifespan(d))} · ${date(d.since)}</p></div></div>`
+    if (route === 'book')
+      content +=
+        d.trace.map((line) => `<p>${esc(line)}</p>`).join('') +
+        `<p>${v.ascendNeed}</p>${button('ascend', v.ascend, 'primary', !canAscend(s, d))}`
+    else content += `<p>${v.ascendHint}</p>${button('fly', v.ascendGo, 'primary', !canAscend(s, d))}`
+  } else if (route === 'legacy') {
+    symbol = 'crest'
+    const current = s.roster.find((m) => m.id === s.master)
+    content = `<div class="line"><h3>${t.lord(s.generation)} · ${current ? nameOf(current.id) : t.owner}</h3>${button('history', t.history)}</div>
+    <p>${current ? v.life(ageOf(s, current), lifespan(current)) : v.founder(s.founderUntil - s.month)}　${v.heir} · ${s.heir === null ? v.none : nameOf(s.heir)}</p><p>${v.succession}${v.ascendNeed}</p>
+    <div class="line">${button('roster', t.status)}${button('time', v.time)}<b>${v.immortals(s.ascensions)}</b></div><hr>
+    <h3>${v.chronicle}</h3>${s.ancestry.map((a) => `<div class="entry"><small>${date(a.end)}</small><b>${t.lord(a.generation)} · ${a.id === null ? t.owner : nameOf(a.id)} · ${v.reasons[a.reason]}</b></div>`).join('') || v.noRecord}
+    <hr><h3>${v.archive}</h3>${s.archive.map((a) => `<details><summary>${date(a.month)} · ${nameOf(a.id)} · ${v.reasons[a.reason]}</summary><p>${t.joinAge(a.age)} · ${realm(a)} · ${v.posts[a.post]}</p>${a.trace.map((line) => `<p>${esc(line)}</p>`).join('')}</details>`).join('') || v.noRecord}`
+  } else if (route === 'time') {
+    symbol = 'history'
+    const blocked = s.assault !== null || s.pending !== null
+    content = `<h3>${date(s.month)} · ${t.lord(s.generation)}</h3><p>${v.fastHint}</p>
+    <div class="line"><b>${v.auto}</b>${button('edict', s.edict ? v.on : v.off, s.edict ? 'on' : '')}</div><div class="line">${v.pay} ${monthly(s).jade}　${t.cap(s.roster.length, capacity(s))}</div>
+    ${s.assault !== null ? button('warning', v.priority, 'warning') : ''}${s.pending !== null ? button('event', v.resume, 'primary') : ''}
+    <div class="actions">${button('retreat:12', v.skip(1), 'primary', blocked)}${button('retreat:60', v.skip(5), '', blocked)}${button('roster', v.batch)}</div>
+    ${report ? `<hr><h3>${v.timeLog}</h3><p>${v.stop(report.elapsed, report.promoted)}</p>${report.lines.map((line) => `<p>${esc(line)}</p>`).join('')}` : ''}`
+  } else if (route === 'battle' || route === 'result') {
+    symbol = 'journey'
+
+    const outside = result.place !== undefined
+    heading = outside ? v.nodes[result.place] : trials[result.stage]
+    const foe = outside
+      ? result.place >= 3
+        ? v.guardians[result.place - 3]
+        : v.nodes[result.place]
+      : enemies[result.stage]
+    const conclusion = outside
+      ? result.gather
+        ? v.gathered
+        : result.won
+          ? v.victory
+          : v.loss
+      : result.won
+        ? t.win
+        : t.lose
+    content =
+      `<div class="duel ${result.won ? 'won' : 'lost'} ${route === 'battle' ? 'running' : ''}"><div class="allies"><span class="hp"></span>${s.party.map(face).join('')}<strong>${title()} · ${result.power}</strong></div>
+      <i>${icon('journey')}</i><div class="foe"><span class="hp"></span>${icon('crest')}<strong>${foe} · ${result.difficulty}</strong></div></div>` +
+      (route === 'battle'
+        ? `<div class="actions">${button('fast', t.fast)}${button('result', t.skip)}</div>`
+        : `<h3>${conclusion}</h3><p>${amounts(result.reward)}</p><p>${outside ? v.used : s.stage === 10 ? t.last : result.won ? t.old : t.early}</p>${outside ? button('world', v.closeMap) : ''}${button('close', t.done, 'primary')}`)
+    if (route === 'result' && outside && s.omen)
+      content = `<h3>${conclusion}</h3><p>${amounts(result.reward)}</p>${omenPanel()}<div class="actions">${button('world', v.closeMap)}${button('close', t.done)}</div>`
+    if (route === 'battle')
+      battleClock = setTimeout(() => {
+        if (sheet.open && screen === 'battle') show('result')
+      }, 3000)
+  } else if (route === 'summary' || route === 'event') {
+    const ev = s.pending
+    heading = ev === null ? t.summary : t.event
+    symbol = ev === null ? 'history' : 'event'
+    if (recap)
+      content = `<div class="line"><b>${t.summaryDate(date(s.month - 1))}</b><small>${t.settled}</small></div>
+      <div class="yield">${amounts(recap.yieldAll)}</div>
+      <div class="training">${recap.training
+        .slice(0, 8)
+        .map(({ id, xp }) => `<small>${nameOf(id)}　${item.xp} +${xp}</small>`)
+        .join('')}</div>
+      ${recap.training.length > 8 ? `<small>${v.brief(recap.training.length - 8)}</small>` : ''}
+      ${recap.lines.map((line) => `<p>${esc(line)}</p>`).join('')}${recap.promoted ? `<b>${v.autoRise(recap.promoted)}</b>` : ''}
+      ${s.assault !== null ? button('warning', v.watch, 'warning') : ''}${recap.ready.length > 5 ? button('roster', t.pending + ' × ' + recap.ready.length) : ''}
+      ${recap.ready
+        .slice(0, 5)
+        .map((i) => button('person:' + i, t.brought(nameOf(i)) + icon('more'), 'actionlink'))
+        .join('')}`
+    if (ev !== null) {
+      const tale = tales[ev]
+      content +=
+        `<div class="tale"><h3>${tale[0]}</h3><p>${tale[1]}</p></div>` +
+        choices[ev]
+          .map((delta, i) =>
+            button(
+              'choose:' + i,
+              `<b>${tale[i + 2]}</b><span>${amounts(delta)}</span>${icon('more')}`,
+              'row',
+              !affordable(s, delta)
+            )
+          )
+          .join('')
+    } else content += `<p>${t.summaryHint}</p>${button('close', t.done, 'primary')}`
+  } else if (route === 'stats') {
+    symbol = 'bag'
+    const pay = monthly(s)
+    content = `<div class="matrix"><b>${t.reserve}</b><b>${t.now}</b><b>${t.income}</b>${resources.map((k) => `<span>${icon(k)}${item[k]}</span><b>${s[k]}</b><strong>${pay[k] < 0 ? '' : '+'}${pay[k] ?? 0}</strong>`).join('')}</div><p>${t.resourceIntro}${t.spendIntro}</p><p>${t.renown(renown(s))}</p>${button('roster', t.duty, 'primary')}`
+  } else if (route === 'history') {
+    content =
+      `<div class="line"><b>${title()} · ${t.lord(s.generation)}</b>${button('legacy', v.legacy)}${button('stats', t.stats)}</div>` +
+      [...s.log, date(0) + '    ' + t.welcome]
+        .map(
+          (m) =>
+            `<div class="entry"><small>${esc(m.split('    ')[0])}</small><b>${esc(m.split('    ').slice(1).join('    '))}</b></div>`
+        )
+        .join('')
+  } else if (route === 'help') {
+    content =
+      `<h3>${t.sectTitle} · ${v.era}</h3>` +
+      t.tutorials.map((line, i) => `<div class="row"><em>0${i + 1}</em><span>${line}</span></div>`).join('') +
+      button('close', t.done, 'primary')
+  } else if (route === 'settings') {
+    content = `<div class="line"><label for="sectName">${t.yourName}</label><input id="sectName" value="${title()}" maxlength="6">${button('rename', t.rename)}</div>
+     <div class="actions">${button('sound', s.muted ? t.sound : t.mute)}${button('motion', s.reduced ? t.normal : t.quiet)}${button('help', t.help)}</div>
+     <hr><h3>${t.save}</h3><p>${storageError ? t.storage : unreadable ? t.invalid : t.saved}</p><div class="actions">${button('export', t.json, 'primary')}${button('import', t.load)}${button('reset', t.reset, 'danger')}</div>`
+  } else if (route === 'inherit') {
+    symbol = 'crest'
+    content = `<h3>${t.ask(p[0])}</h3><p>${t.transferInfo}</p>${button('appoint', t.pledge, 'primary')}`
+    back = 'person'
+  } else if (route === 'reset' || route === 'load') {
+    symbol = 'settings'
+    back = 'settings'
+    content = `<h3>${route === 'load' ? esc(imported.title || t.sect) + ' · ' + date(imported.month) : t.reset}</h3><p>${t.warning}</p><div class="actions">${button('settings', t.cancel)}${button('replace:' + route, t.confirm, 'danger')}</div>`
+  }
+  if (notice.parentElement === sheet) document.body.append(notice)
+  sheet.innerHTML = `<div class="inner">
+    <div class="head">${back ? `<button class="subtle" data-act="${back}" aria-label="${t.back}">${icon('back')}</button>` : icon(symbol)}<h2 id="heading">${heading}</h2><button class="subtle" data-act="close" aria-label="${t.close}">${icon('close')}</button></div>
+    <section class="body">${content}</section>
+    <footer>${resources.map((k) => `<span class="cost">${icon(k)}${v.shortAmount(s[k])}</span>`).join('')}</footer></div>`
+  if (!sheet.open) sheet.showModal()
+  sheet.querySelector('.body').scrollTop = old || 0
+  sheet.querySelector('.members .on')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+}
+
+function feedback(text, route = screen) {
+  save(text)
+  if (route) show(route, route === screen)
+  toast(text)
+}
+
+sheet.addEventListener('submit', (event) => {
+  event.preventDefault()
+  query = sheet.querySelector('#query').value.trim()
+  page = 0
+  show('roster')
+})
+sheet.addEventListener('change', (event) => {
+  const target = event.target
+  if (target.id !== 'filter' && target.id !== 'sort') return
+  if (target.id === 'filter') filter = target.value
+  else sort = target.value
+  query = sheet.querySelector('#query').value.trim()
+  page = 0
+  show('roster')
+})
+document.addEventListener('click', (event) => {
+  const control = event.target.closest('[data-act]')
+  if (!control || control.disabled) return
+  const [act, arg] = control.dataset.act.split(':')
+  const n = Number(arg),
+    d = s.roster.find((m) => m.id === selected),
+    name = nameOf(selected)
+  if (act !== 'sound') chime()
+  switch (act) {
+    case 'bulk':
+      bulk = !bulk
+      show('roster')
+      break
+    case 'assign': {
+      const list = filtered()
+      for (const m of list) m.job = arg === 'auto' ? identity(m.id).stats[3] : arg
+      filter = 'all'
+      query = ''
+      page = 0
+      feedback(v.assign(list.length))
+      break
+    }
+    case 'list':
+    case 'roster':
+      if (screen === 'person' && act === 'roster') {
+        mode = ''
+        show('roster')
+        break
+      }
+      mode = arg ?? ''
+      page = 0
+      bulk = false
+      query = ''
+      filter = 'all'
+      sort = mode === 'party' || mode === 'teacher' ? 'power' : 'join'
+      show('roster')
+      break
+    case 'page':
+      page += n
+      show('roster')
+      break
+    case 'select':
+      if (mode !== 'party') {
+        const member = s.roster.find((x) => x.id === n)
+        if (relate(s, d, member, mode === 'teacher' ? 'teacher' : 'tea')) {
+          mode = ''
+          save()
+          show('relations')
+        } else toast(v.blocked)
+        break
+      }
+      mode = ''
+    // Party selection shares the same swap rule as the three formation slots.
+    case 'swap': {
+      const prev = s.party.indexOf(n)
+      if (prev >= 0) s.party[prev] = s.party[slot]
+      s.party[slot] = n
+      save()
+      show('journey', true)
+      break
+    }
+    case 'tie':
+      if (
+        relate(
+          s,
+          d,
+          s.roster.find((m) => m.id === d.peer),
+          arg
+        )
+      ) {
+        save()
+        show('relations', true)
+      } else toast(v.blocked)
+      break
+    case 'path':
+      if (n !== d.path && (d.path === 0 || s.jade >= 80)) {
+        if (d.path !== 0) s.jade -= 80
+        d.path = n
+        trace(s, d, v.changedPath(name, v.paths[n]))
+        feedback(v.changedPath(name, v.paths[n]))
+      }
+      break
+    case 'promote':
+      if (promote(s, d)) feedback(name + ' · ' + v.promoted(v.posts[d.post]))
+      break
+    case 'craft':
+      if (equip(s, d)) feedback(name + ' · ' + v.crafted(d.charm))
+      break
+    case 'pet':
+      if (trainPet(s)) feedback(v.pet(s.beast))
+      break
+    case 'estate':
+      if (construction(s, arg)) feedback(t.elevated(v.estate[arg][0], tier(s.estates[arg])))
+      break
+    case 'intake': {
+      const amount = intake(s, n)
+      if (amount) feedback(v.enrolled(amount))
+      break
+    }
+    case 'nominate':
+      if (d.id !== s.master) {
+        s.heir = d.id
+        feedback(v.nominated(name))
+      }
+      break
+    case 'fly':
+      if (ascend(s, d)) {
+        recap = null
+        chime(true)
+        feedback(v.ascended(name), 'legacy')
+      }
+      break
+    case 'edict':
+      s.edict = !s.edict
+      save()
+      show('time')
+      break
+    case 'retreat':
+      report = retreat(s, n)
+      if (report) {
+        recap = null
+        save(v.stop(report.elapsed, report.promoted))
+        show('time')
+      }
+      break
+    case 'node':
+    case 'warning':
+      locationId = act === 'warning' ? s.assault : n
+      show('world')
+      break
+    case 'gift':
+      if (envoy(s, locationId)) feedback(v.nodes[locationId] + ' · ' + v.trust(s.factions[locationId].trust))
+      break
+    case 'secret':
+      if (secret(s, arg)) {
+        chime(true)
+        feedback(arg === 'open' ? v.secretTitle : v[arg])
+      }
+      break
+    case 'omen': {
+      const line = resolveOmen(s, arg)
+      if (line) feedback(line, 'world')
+      break
+    }
+    case 'attack':
+    case 'gather':
+      result = battle(s, locationId, partyPower(s, s.party), act === 'gather')
+      if (result) {
+        save(t.chose(v.nodes[locationId], result.gather ? v.gathered : result.won ? v.victory : v.loss))
+        show(result.gather || s.reduced || shortMotion.matches ? 'result' : 'battle')
+      }
+      break
+    case 'close':
+      sheet.close()
+      break
+    case 'sound':
+      s.muted = !s.muted
+      chime(true)
+      save()
+      if (sheet.open) show(screen)
+      break
+    case 'motion':
+      s.reduced = !s.reduced
+      save()
+      show('settings')
+      break
+    case 'next':
+      if (s.pending !== null) {
+        show('event')
+        break
+      }
+      report = null
+      recap = nextMonth(s)
+      save(
+        recap.lines.at(-1)
+          ? undefined
+          : t.settled +
+              ' · ' +
+              Object.entries(recap.yieldAll)
+                .map(([k, v]) => item[k] + (v >= 0 ? ' +' : ' ') + v)
+                .join('　')
+      )
+      show('summary')
+      break
+    case 'choose': {
+      const tale = tales[s.pending]
+      if (!resolveEvent(s, n)) break
+      const text = t.eventLine(tale[0], tale[n + 2])
+      save(text)
+      recap = null
+      sheet.close()
+      toast(text)
+      break
+    }
+    case 'person':
+      // Back buttons keep the current disciple. Only a portrait or a roster row supplies an ID.
+      if (arg !== undefined && screen !== 'roster') {
+        filter = 'all'
+        query = ''
+        page = 0
+        sort = 'join'
+        bulk = false
+      }
+      mode = ''
+      if (arg !== undefined) selected = n
+      show('person')
+      break
+    case 'pick':
+      selected = n
+      show(screen, true)
+      break
+    case 'job':
+      d.job = arg
+      save()
+      show('person', true)
+      toast(t.shift(name, jobsText[arg]))
+      break
+    case 'farm':
+      s.roster.find((m) => m.id === n).job = 'farm'
+      save()
+      show('garden', true)
+      break
+    case 'hire':
+      if (recruit(s, n)) {
+        selected = n
+        feedback(t.joined(nameOf(n)), 'person')
+      }
+      break
+    case 'advance':
+    case 'steady': {
+      const ok = advance(s, d, act === 'steady')
+      if (ok === null) break
+      feedback(ok ? t.rise(name, realm(d)) : t.fail(name))
+      if (ok) {
+        chime(true)
+        if (!document.body.classList.contains('still'))
+          sheet.querySelector('.profile').animate(
+            [
+              { filter: 'brightness(2.8)', transform: 'scale(.9)' },
+              { filter: 'brightness(1)', transform: 'scale(1)' },
+            ],
+            { duration: 900 }
+          )
+      }
+      break
+    }
+    case 'upgrade': {
+      if (!upgrade(s, arg)) break
+      feedback(t.elevated(names[arg], tier(s.level[arg])))
+      break
+    }
+    case 'learn': {
+      if (!learn(s, d, arg)) break
+      feedback(t.studies(name, books[arg][0], t.book(d.books[arg])))
+      break
+    }
+    case 'forge': {
+      if (!forge(s, d)) break
+      feedback(t.equips(name, t.blade(d.weapon)))
+      break
+    }
+    case 'brew':
+      if (brew(s, n)) feedback(t.cooked(n))
+      break
+    case 'appoint':
+      if (d.rank >= 3 && s.master !== selected) {
+        succeed(s, d)
+        feedback(t.beLord(name, s.generation), 'hall')
+      }
+      break
+    case 'slot':
+      slot = n
+      show('journey', true)
+      break
+    case 'fight':
+      result = trial(s)
+      if (!result) break
+      save(t.chose(trials[result.stage], result.won ? t.win : t.lose))
+      show(s.reduced || shortMotion.matches ? 'result' : 'battle')
+      break
+    case 'fast':
+      clearTimeout(battleClock)
+      for (const a of sheet.getAnimations({ subtree: true })) a.playbackRate = 3
+      battleClock = setTimeout(() => show('result'), 640)
+      control.disabled = true
+      break
+    case 'rename': {
+      const text = document.querySelector('#sectName').value.trim()
+      if (text && text.length <= 6) {
+        s.title = text
+        feedback(t.nameChanged(text))
+      } else toast(t.badname)
+      break
+    }
+    case 'export': {
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' }))
+      link.download = t.file + '-' + (s.month + 1) + '.json'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+      break
+    }
+    case 'import':
+      picker.click()
+      break
+    case 'replace':
+      s = arg === 'load' ? imported : newGame()
+      unreadable = false
+      selected = s.roster[0].id
+      recap = null
+      locationId = 6
+      report = null
+      slot = 0
+      save()
+      sheet.close()
+      break
+    default:
+      show(act)
+  }
+})
+picker.onchange = async () => {
+  const file = picker.files[0]
+  if (!file) return
+  picker.value = ''
+  try {
+    if (file.size > 3000000) throw Error()
+    imported = readSave(await file.text())
+  } catch {
+    toast(t.invalid)
+    return
+  }
+  if (sheet.open && screen === 'settings') show('load')
+}
+sheet.addEventListener('click', (e) => {
+  if (e.target === sheet) sheet.close()
+})
+sheet.addEventListener('close', () => {
+  clearTimeout(battleClock)
+  screen = ''
+  document.body.append(notice)
+})
+function centerMap() {
+  pan.scrollLeft = (pan.scrollWidth - pan.clientWidth) / 2
+}
+render()
+centerMap()
+window.addEventListener('resize', centerMap)
+animateMountain(
+  document.querySelector('#life'),
+  () => s,
+  (id) => {
+    selected = id
+    chime()
+    show('person')
+  }
+)

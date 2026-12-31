@@ -1,0 +1,395 @@
+import {
+  identity,
+  disciple,
+  personal,
+  dynasty,
+  validateDynasty,
+  ageOf,
+  lifespan,
+  lifeMonth,
+  trace,
+  nameOf,
+} from './lineage.js'
+import { raid } from './jianghu.js'
+import { ui, v4 as v, realm, date } from './copy.js'
+// Pure month-based simulation. IDs, rather than display strings, are persisted.
+export const jobs = ['train', 'farm', 'trade', 'patrol']
+export const buildings = ['hall', 'library', 'furnace', 'arena', 'garden', 'gate']
+export const resources = ['jade', 'herb', 'pill', 'fame']
+export const skills = ['sword', 'growth', 'earth']
+export const need = (d) => 80 + d.rank * 16
+export const capacity = (s) => [0, 4, 12, 30, 60, 100, 200, 350, 550, 750, 1000][s.level.hall]
+export const maxRank = 29
+export const price = (s, key) => 90 * s.level[key] ** 2 + 30
+export const recruitCost = (id) => (id >= 9 ? 25 : 60 + 10 * id)
+export const learnCost = (d, book) => (d.books[book] + 1) * 60
+export const brewCost = (s) => 22 - 2 * s.level.furnace
+export const advanceCost = (d) => 1 + Math.floor(d.rank / 6)
+export const chance = (s, d) =>
+  Math.min(
+    100,
+    Math.max(
+      40,
+      75 + Math.floor(identity(d.id).stats[2] / 6) + s.level.furnace * 2 - d.rank * 2 - (d.rank % 3 === 2 ? 15 : 0)
+    ) +
+      d.pity * 20
+  )
+export const strength = (d) =>
+  48 +
+  d.post * 25 +
+  d.charm * 58 +
+  (d.path === 1 ? 45 : d.path === 2 ? 30 : 0) +
+  Math.round(identity(d.id).stats[1] * 0.7) +
+  55 * d.rank +
+  d.books.sword * 36 +
+  15 * d.books.earth +
+  d.weapon * 26 +
+  Math.floor(d.bond / 4)
+export const target = (s) => [490, 700, 1080, 1490, 2040, 2700, 3480, 4200, 5100, 6000][s.stage] ?? 6100
+export const renown = (s) => Math.min(40, Math.floor(s.fame / 100) * 2)
+export const partyPower = (s, ids) =>
+  ids.reduce(
+    (power, id, i) => {
+      const d = s.roster.find((member) => member.id === id)
+      const bonus =
+        i === 0
+          ? identity(id).stats[1] + d.books.earth * 8
+          : i === 1
+            ? identity(id).stats[0]
+            : identity(id).stats[2]
+
+      const peer = ids.includes(d.peer) ? (d.partner ? 55 : d.affinity >= 30 ? 25 : d.affinity < 0 ? -20 : 0) : 0
+      const path = d.path === 4 ? 35 : d.path === 5 ? 25 : d.path === 6 ? s.beast * 18 : 0
+      return (
+        power +
+        peer +
+        path +
+        (ids.includes(d.teacher) ? 40 : 0) +
+        strength(d) +
+        Math.floor((bonus - 60) * 0.7) +
+        (s.master === id ? 40 : 0)
+      )
+    },
+    50 * s.estates.array + 45 * s.beast + Math.min(500, s.ascensions * 50) + (s.secret === 2 ? 260 : 0)
+  )
+export const siteCap = { hall: 10, library: 5, furnace: 5, arena: 5, garden: 5, gate: 5 }
+export function newGame() {
+  const roster = [disciple(0), disciple(1, 'farm'), disciple(2, 'patrol')]
+  roster[0].xp = 44
+  roster[1].xp = 26
+  roster[2].xp = 16
+  return {
+    ...dynasty(),
+    month: 0,
+    jade: 360,
+    herb: 48,
+    pill: 2,
+    fame: 16,
+    stage: 0,
+    level: { hall: 1, library: 1, furnace: 1, arena: 1, garden: 1, gate: 1 },
+    roster,
+    party: [2, 0, 1],
+    master: null,
+    generation: 1,
+    lastTrial: -1,
+    pending: null,
+    previous: -1,
+    log: [],
+    title: '',
+    muted: true,
+    reduced: false,
+  }
+}
+
+export function harvest(s, d) {
+  const [mind, body, luck, aptitude] = identity(d.id).stats
+  const bonus = aptitude === d.job ? 1.5 : 1
+  const xp = Math.floor(
+    (d.job === 'train' ? (17 + Math.floor(mind / 10) + 5 * s.level.arena) * bonus : 9) +
+      d.books.growth * 6 +
+      renown(s) +
+      d.post * 3 +
+      3 * s.estates.cave +
+      2 * s.estates.shrine * Math.min(s.generation - 1, 5) +
+      (d.teacher === null ? 0 : 12) +
+      (d.partner ? 6 : 0) +
+      (s.secret === 1 ? 15 : 0) +
+      (s.master !== null && s.master !== d.id ? 5 : 0)
+  )
+  const herb =
+    d.job === 'farm'
+      ? Math.floor((6 + (d.path === 3 ? 14 : 0) + s.level.garden * 4 + d.books.growth * 2) * bonus)
+      : 0
+  const jade =
+    d.job === 'trade' ? Math.floor((18 + (d.path === 5 ? 20 : 0) + luck / 5 + 6 * s.level.gate) * bonus) : 0
+  const fame = d.job === 'patrol' ? Math.floor((2 + (d.path === 2 ? 6 : 0) + body / 20 + d.rank) * bonus) : 0
+  return { jade, herb, fame, xp: d.rank === maxRank ? 0 : Math.min(need(d) - d.xp, xp) }
+}
+
+export function monthly(s) {
+  const pay = {
+    jade:
+      26 +
+      s.factions.filter((f) => f.annexed).length * 80 +
+      s.level.hall * 15 +
+      s.level.gate * 5 -
+      5 * s.roster.length,
+    herb: 4 * s.level.garden,
+    fame: 0,
+  }
+  for (const d of s.roster) {
+    const produced = harvest(s, d)
+    for (const key of Object.keys(pay)) pay[key] += produced[key]
+  }
+  return pay
+}
+
+// All decisions reference the same material deltas that the player sees.
+export const choices = [
+  [{ herb: -18, fame: 26 }, { jade: 60 }],
+  [{ jade: -80, pill: 3 }, { herb: 20 }],
+  [
+    { fame: -12, jade: 180 },
+    { fame: 18, herb: 12 },
+  ],
+  [{ herb: -24, pill: 3 }, { jade: 72 }],
+  [{ jade: -60, fame: 32 }, { herb: 16 }],
+  [
+    { pill: -1, fame: 28 },
+    { jade: 55, herb: 4 },
+  ],
+  [{ jade: -90, herb: 48 }, { fame: 18 }],
+  [{ fame: -18, pill: 4 }, { jade: 70 }],
+]
+export const affordable = (s, delta) => Object.entries(delta).every(([k, v]) => s[k] + v >= 0)
+export function nextMonth(s, random = Math.random) {
+  if (s.pending !== null) return
+  s.omen = null
+  const yieldAll = monthly(s)
+  const training = []
+  for (const d of s.roster) {
+    const { xp } = harvest(s, d)
+    d.xp += xp
+    if (xp) training.push({ id: d.id, xp })
+    d.bond = Math.min(100, d.bond + 1)
+  }
+  for (const key of Object.keys(yieldAll)) s[key] += yieldAll[key]
+
+  const poor = s.jade < 0
+  if (poor) {
+    yieldAll.jade -= s.jade
+    s.jade = 0
+  }
+  ++s.month
+  const lines = lifeMonth(s, poor)
+  if (poor) lines.push(v.unpaid)
+  lines.push(...raid(s, partyPower(s, s.party)))
+  let promoted = 0
+  if (s.edict) {
+    for (const d of s.roster) {
+      if (d.xp < need(d) || d.rank === maxRank) continue
+      const steady = chance(s, d) < 100
+      const shortage = advanceCost(d) + Number(steady) - s.pill
+      if (shortage > 0) brew(s, shortage)
+      if (advance(s, d, steady)) promoted++
+    }
+  }
+  const ready = s.roster.filter((d) => d.xp === need(d) && d.rank < maxRank).map((d) => d.id)
+  for (const line of lines) s.log.unshift(date(s.month) + '    ' + line)
+  s.log.length = Math.min(60, s.log.length)
+  if (s.month % 2 === 1) {
+    const roll = Math.floor(random() * (choices.length - 1))
+    s.pending = (s.previous + 1 + roll) % choices.length
+    s.previous = s.pending
+  }
+  return { yieldAll, ready, training, lines, promoted }
+}
+
+export function resolveEvent(s, pick) {
+  const delta = choices[s.pending]?.[pick]
+  if (!delta || !affordable(s, delta)) return false
+  for (const [key, val] of Object.entries(delta)) s[key] += val
+  s.pending = null
+  return true
+}
+
+export function advance(s, d, steady, random = Math.random) {
+  const cost = advanceCost(d) + (steady ? 1 : 0)
+  if (d.rank >= maxRank || d.xp < need(d) || s.pill < cost) return null
+  s.pill -= cost
+  if (!steady && random() * 100 >= chance(s, d)) {
+    d.pity++
+    return false
+  }
+  d.rank++
+  d.xp = 0
+  d.pity = 0
+  trace(s, d, ui.rise(nameOf(d.id), realm(d)))
+  s.fame += 10
+  return true
+}
+
+export function recruit(s, id) {
+  if (
+    !Number.isSafeInteger(id) ||
+    id < 0 ||
+    (id >= 9 ? id !== s.nextId : s.retired.includes(id)) ||
+    s.roster.some((d) => d.id === id) ||
+    s.roster.length >= capacity(s) ||
+    s.jade < recruitCost(id)
+  )
+    return false
+  const d = disciple(id)
+  if (id >= 9) {
+    s.nextId++
+    d.job = identity(id).stats[3]
+  }
+  d.since = s.month
+  s.roster.push(d)
+  s.jade -= recruitCost(id)
+  return true
+}
+
+export function intake(s, n) {
+  if (![5, 20, 100].includes(n)) return 0
+  let total = 0
+  while (total < n && recruit(s, s.nextId)) total++
+  return total
+}
+
+export function retreat(s, n) {
+  if (![12, 60].includes(n) || s.pending !== null || s.assault !== null) return
+  const begin = s.month
+  const generation = s.generation
+  let promoted = 0
+  const lines = []
+  for (let i = 0; i < n; i++) {
+    const report = nextMonth(s)
+    promoted += report.promoted
+    if (s.pending !== null) resolveEvent(s, 1)
+    lines.push(...report.lines)
+    if (s.assault !== null || generation !== s.generation || report.lines.length) break
+  }
+  return { elapsed: s.month - begin, promoted, lines }
+}
+
+export function upgrade(s, site) {
+  const fee = price(s, site)
+  if (!buildings.includes(site) || s.jade < fee || s.level[site] >= siteCap[site]) return false
+  s.jade -= fee
+  ++s.level[site]
+  return true
+}
+
+export function learn(s, d, book) {
+  const fee = learnCost(d, book)
+  if (!skills.includes(book) || s.jade < fee || d.books[book] >= s.level.library) return false
+  s.jade -= fee
+  ++d.books[book]
+  return true
+}
+
+export function forge(s, d) {
+  const fee = (d.weapon + 1) * 75
+  if (s.jade < fee || d.weapon >= 5) return false
+  s.jade -= fee
+  ++d.weapon
+  return true
+}
+
+export function brew(s, count) {
+  const fee = count * brewCost(s)
+  if (!Number.isSafeInteger(count) || count < 1 || s.herb < fee) return false
+  s.herb -= fee
+  s.pill += count
+  return true
+}
+
+// A trial is settled once. Replay speed and closing the animation cannot change its outcome.
+export function trial(s) {
+  if (s.lastTrial === s.month || s.party.length !== 3 || s.stage >= 10) return
+  const power = partyPower(s, s.party),
+    difficulty = target(s),
+    won = power >= difficulty
+  s.lastTrial = s.month
+  const stage = s.stage
+  const reward = won
+    ? { jade: 150 + stage * 60, herb: 24 + stage * 4, fame: 40 + 20 * stage, pill: 2 + stage }
+    : { herb: 8 }
+  if (won) ++s.stage
+  for (const [key, value] of Object.entries(reward)) s[key] += value
+  for (const d of s.roster.filter((d) => s.party.includes(d.id))) d.bond = Math.min(100, d.bond + 4)
+  return { power, difficulty, won, stage, reward }
+}
+
+// Imports are untrusted. Validate the complete shape before replacing a running game.
+export function readSave(raw) {
+  if (raw.length > 3000000) throw Error()
+  const s = JSON.parse(raw)
+  const count = (x, max = 1e10) => Number.isSafeInteger(x) && x >= 0 && x <= max
+  const legacy = s.version === 1
+  if (
+    (!legacy && s.version !== 4) ||
+    (legacy && s.level.hall > 6) ||
+    !count(s.month, 1e6) ||
+    !resources.every((k) => count(s[k])) ||
+    !count(s.stage, 10) ||
+    !count(s.generation) ||
+    !count(s.lastTrial + 1, s.month + 1) ||
+    !Number.isInteger(s.lastTrial) ||
+    typeof s.title !== 'string' ||
+    s.title.length > 16 ||
+    typeof s.muted !== 'boolean' ||
+    typeof s.reduced !== 'boolean' ||
+    !Number.isInteger(s.previous) ||
+    !count(s.previous + 1, choices.length) ||
+    !(s.pending === null || count(s.pending, choices.length - 1)) ||
+    !buildings.every((k) => count(s.level[k], siteCap[k]) && s.level[k] > 0) ||
+    !Array.isArray(s.roster) ||
+    s.roster.length < 3 ||
+    s.roster.length > capacity(s) ||
+    !Array.isArray(s.party) ||
+    s.party.length !== 3 ||
+    !Array.isArray(s.log) ||
+    s.log.length > 60 ||
+    !s.log.every((entry) => typeof entry === 'string' && entry.length < 500)
+  )
+    throw Error()
+  const ids = new Set()
+  for (const d of s.roster) {
+    if (
+      !count(d.id, legacy ? 8 : 1e8) ||
+      ids.has(d.id) ||
+      !jobs.includes(d.job) ||
+      !count(d.rank, maxRank) ||
+      !count(d.xp, need(d)) ||
+      !count(d.since, s.month) ||
+      !count(d.weapon, 5) ||
+      !count(d.pity, 4) ||
+      !count(d.bond, 100) ||
+      !skills.every((k) => count(d.books[k], 5))
+    )
+      throw Error()
+    ids.add(d.id)
+  }
+  if (
+    new Set(s.party).size !== 3 ||
+    !s.party.every((id) => ids.has(id)) ||
+    !(s.master === null || ids.has(s.master))
+  )
+    throw Error()
+
+  if (legacy) {
+    const migrated = { ...s, ...dynasty() }
+    migrated.founderUntil = Math.max(420, s.month + 120)
+    for (const d of migrated.roster) {
+      Object.assign(d, personal())
+      // Old games had no ageing. Give each veteran at least ten more years.
+      d.extension = Math.max(0, ageOf(migrated, d) + 10 - lifespan(d))
+    }
+    return migrated
+  }
+  s.omen ??= null
+  validateDynasty(s, ids, count)
+  return s
+}

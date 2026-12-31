@@ -1,0 +1,454 @@
+.orders {
+  position: absolute;
+  left: var(--space);
+  top: calc(clamp(108px, 15.5vh, 162px) + 116px);
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 9px;
+}
+.orders button {
+  border: 1px solid #e9cf88b8;
+  color: #fff2cc;
+  border-radius: 3px 22px 22px 3px;
+  font: bold 16px var(--serif);
+  letter-spacing: 2px;
+  text-shadow: 0 1px 3px #092124;
+  background: linear-gradient(110deg, #0c282bfa, #174f4ce0);
+  padding: 6px 13px 6px 7px;
+  box-shadow: 0 3px 8px #01212250;
+  gap: 7px;
+}
+.orders .ico {
+  width: 23px;
+  height: 23px;
+  color: var(--gold);
+}
+.orders .alert,
+.body button.warning {
+  background: #8b3020;
+  color: #fff0b8;
+  font-size: 14px;
+}
+.body button.warning {
+  width: 100%;
+  margin: 5px 0;
+}
+.filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.3fr auto;
+  gap: 7px;
+  margin: 12px 0;
+}
+.filters select,
+.filters input {
+  padding: 8px;
+  color: var(--pine);
+  background: #fff9e8;
+  font-family: inherit;
+  border: 1px solid #b6a375;
+  border-radius: 5px;
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+}
+.filters select {
+  cursor: pointer;
+}
+.body .mini button {
+  font-size: 14px;
+  padding: 5px 8px;
+}
+.summaryline {
+  margin: 12px 0;
+}
+.body .summaryline button {
+  font-size: 14px;
+  padding: 6px 10px;
+}
+.paths {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+}
+.paths button {
+  flex-direction: column;
+  text-align: center;
+}
+.body .paths button small {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+}
+.body details {
+  padding: 10px 0;
+  border-bottom: 1px solid #b8a27266;
+}
+.body summary {
+  cursor: pointer;
+}
+dialog[data-view='world'] {
+  width: min(1140px, 94vw);
+}
+dialog[data-view='world'] .body {
+  padding: 0;
+}
+.atlas {
+  display: grid;
+  grid-template-columns: minmax(0, 1.94fr) minmax(316px, 1fr);
+}
+.landscape {
+  position: relative;
+  background: var(--atlas) center/100% 100% no-repeat;
+  min-height: 440px;
+  box-shadow: inset 0 0 36px #042b30a8;
+}
+.landscape button.pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  background: linear-gradient(#0e3d3bf7, #092b2dfc);
+  border: 1px solid #ebd298;
+  color: #fff0c3;
+  box-shadow:
+    0 0 0 2px #133436,
+    0 5px 14px #091e22ac;
+  border-radius: 25px;
+  letter-spacing: 0.08em;
+  font: bold clamp(14px, 1.3vw, 20px) var(--serif);
+  min-height: 0;
+  padding: 7px 14px;
+}
+.landscape .pin:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border: 1px solid #f3d995;
+  transform: rotate(45deg);
+}
+.landscape button.active,
+.body .landscape button.pin:hover {
+  color: #362518;
+  background: linear-gradient(#fff6c2, #e0b866);
+  border-color: #fff6cd;
+  box-shadow:
+    0 0 0 2px #78501b,
+    0 0 24px #ffeb9b;
+}
+.landscape .pin.active:before {
+  background: #983624;
+  border-color: #983624;
+}
+.landscape .pin.invader {
+  background: #852e1e;
+  color: #fff6d6;
+}
+.dispatch {
+  padding: 14px 20px;
+  border-left: 2px solid #b5995c;
+  background: linear-gradient(155deg, #fffbed, #f6e8c5);
+}
+.dispatch .line:first-child {
+  font-size: 14px;
+  border-bottom: 1px solid #baa577;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  gap: 6px;
+  color: #735023;
+}
+.dispatch .actions {
+  gap: 7px;
+}
+.dispatch .actions button {
+  padding: 8px;
+  font-size: 14px;
+}
+.dispatch h3 {
+  font-size: 24px;
+}
+.dispatch .tale {
+  padding: 9px;
+  margin: 8px 0;
+}
+.dispatch .tale p {
+  font-size: 14px;
+}
+.dispatch .tale .actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+.resources b {
+  white-space: nowrap;
+}
+@media (max-width: 450px) {
+  .resources {
+    max-width: 96vw;
+  }
+  .resources > span {
+    padding: 0 5px;
+    gap: 3px;
+  }
+  .resources b {
+    font-size: 12px;
+  }
+  .resources .ico {
+    width: 17px;
+    height: 17px;
+  }
+  footer {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  footer .cost {
+    gap: 2px;
+  }
+  footer .ico {
+    width: 16px;
+  }
+}
+.dispatch p {
+  margin: 6px 0 10px;
+}
+dialog[data-view='battle'],
+dialog[data-view='result'] {
+  width: min(710px, 94vw);
+}
+.duel {
+  height: auto;
+  aspect-ratio: 1.86;
+  align-items: flex-end;
+  background:
+    linear-gradient(transparent 42%, #011e2af5),
+    var(--encounter) center/cover;
+  padding-bottom: 3%;
+  text-shadow: 0 1px 5px #061a21;
+}
+.duel .hp {
+  display: block;
+  position: absolute;
+  width: 100%;
+  height: 5px;
+  bottom: 0;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #39c8bc, #ceffdf);
+  box-shadow: 0 0 8px #1e8578;
+}
+.duel .allies,
+.duel .foe {
+  position: relative;
+  width: 39%;
+}
+.duel .foe .hp {
+  background: linear-gradient(90deg, #ffe2a2, #f25731);
+}
+.duel.lost .allies .hp,
+.duel.won .foe .hp {
+  transform: scaleX(0);
+}
+.duel.running .hp {
+  animation: exchange 2.85s both;
+  transform-origin: left;
+}
+.duel.running .foe {
+  direction: ltr;
+}
+.duel.running .foe .hp {
+  transform-origin: right;
+}
+.duel.running.won .foe .hp,
+.duel.running.lost .allies .hp {
+  animation-name: defeat;
+}
+.duel.running:before,
+.duel.running:after {
+  content: '';
+  position: absolute;
+  width: 50%;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #cffbff, #fff);
+  border-radius: 90%;
+  box-shadow: 0 0 15px #5de1f5;
+  animation: beam 1s infinite;
+}
+.duel.running:before {
+  left: 20%;
+  bottom: 41%;
+  rotate: -25deg;
+}
+.duel.running:after {
+  right: 20%;
+  bottom: 50%;
+  rotate: 155deg;
+  animation-delay: -0.5s;
+  background: linear-gradient(90deg, transparent, #ffb979, #fff);
+}
+@keyframes beam {
+  0% {
+    transform: translateX(-35%) scaleX(0.1);
+    opacity: 0;
+  }
+  28% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0;
+    transform: translateX(26%) scaleX(1.2);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes exchange {
+  0%,
+  17% {
+    transform: scaleX(1);
+  }
+  22%,
+  48% {
+    transform: scaleX(0.76);
+  }
+  52%,
+  82% {
+    transform: scaleX(0.57);
+  }
+  88%,
+  100% {
+    transform: scaleX(0.33);
+  }
+}
+@keyframes defeat {
+  0%,
+  20% {
+    transform: scaleX(1);
+  }
+  25%,
+  52% {
+    transform: scaleX(0.7);
+  }
+  57%,
+  87% {
+    transform: scaleX(0.35);
+  }
+  95%,
+  100% {
+    transform: scaleX(0);
+  }
+}
+@media (max-width: 980px) {
+  .atlas {
+    display: block;
+  }
+  dialog[data-view='world'] {
+    width: min(670px, 94vw);
+  }
+  .landscape {
+    aspect-ratio: 1.94;
+    min-height: 0;
+  }
+  .dispatch {
+    border-left: none;
+    border-top: 2px solid #b5995c;
+  }
+}
+@media (max-width: 730px) {
+  .orders {
+    top: 216px;
+    gap: 6px;
+  }
+  .orders button {
+    font-size: 13px;
+    letter-spacing: 1px;
+    padding: 5px 9px 5px 5px;
+  }
+  .orders .ico {
+    width: 18px;
+    height: 18px;
+  }
+  .landscape button.pin {
+    font-size: 13px;
+    padding: 6px 8px;
+    letter-spacing: 0;
+  }
+  .landscape .pin:before {
+    display: none;
+  }
+  .dispatch {
+    padding: 9px 14px 13px;
+  }
+  .dispatch .line:first-child {
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+  }
+  .filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .filters select {
+    font-size: 15px;
+  }
+  .duel .foe > .ico {
+    height: 36px;
+  }
+  .duel strong {
+    line-height: 1.6;
+  }
+}
+@media (max-height: 670px) and (min-width: 731px) {
+  .orders {
+    top: 208px;
+  }
+}
+@media (max-height: 520px) {
+  .orders {
+    top: 150px;
+  }
+  .orders button {
+    font-size: 12px;
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .orders .ico {
+    width: 16px;
+    height: 16px;
+  }
+  .orders button:nth-child(2):not(.alert) {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  .landscape {
+    aspect-ratio: 1.46;
+  }
+  .dispatch h3 {
+    font-size: 20px;
+  }
+  .dispatch .actions button {
+    font-size: 13px;
+  }
+  .body .summaryline {
+    gap: 5px;
+  }
+  .body .summaryline button {
+    font-size: 13px;
+    padding: 5px;
+  }
+  .body .paths button {
+    padding: 8px 4px;
+  }
+  .body .paths small {
+    font-size: 12px;
+  }
+  .head h2 {
+    letter-spacing: 0.06em;
+  }
+  .head h2:before,
+  .head h2:after {
+    margin: 0 5px;
+  }
+  .resources b {
+    font-variant-numeric: tabular-nums;
+  }
+  footer {
+    gap: 4px;
+  }
+}

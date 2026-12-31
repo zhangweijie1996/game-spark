@@ -1,28 +1,33 @@
 # Game Spark
 
-**[进入游戏大厅](https://pro-temp.github.io/game-spark/)**　·　[尸潮突围](https://pro-temp.github.io/game-spark/dead-rush/)　·　[喵堡齐射](https://pro-temp.github.io/game-spark/sky-salvo/)　·　[锈湾防线](https://pro-temp.github.io/game-spark/rust-bay/)　·　[喵喵幸存者](https://pro-temp.github.io/game-spark/meow-survivors/)　·　[外星插班生](https://pro-temp.github.io/game-spark/recess-riot/)
+**[直接玩《掌门请留步》V4](https://zhangweijie1996.github.io/game-spark/sect-master/)**　·　[玩法与存档](sect-master/README.md)　·　[单文件版](https://zhangweijie1996.github.io/game-spark/sect-master/offline.html)
 
-在[《外星插班生》](https://pro-temp.github.io/game-spark/recess-riot/)里，用方向键走位，按 A 和 S 连击、抓摔和投掷，追着飞碟钥匙跑过十二站。也可以直接开一局[篮球乱斗](https://pro-temp.github.io/game-spark/recess-riot/#hoops)或[足球乱斗](https://pro-temp.github.io/game-spark/recess-riot/#match)。
+在青岚山经营千人宗门，带三名弟子闯十道试炼、探秘境、战群雄，传位飞升。本项目基于 [pro-temp/game-spark](https://github.com/pro-temp/game-spark) 扩展。
 
-[《喵喵幸存者》](https://pro-temp.github.io/game-spark/meow-survivors/)支持[实机演示与接管](https://pro-temp.github.io/game-spark/meow-survivors/#demo)。带着最多四只猫夜巡，找齐地图神器，守到 30 分钟迎战子夜死神。可探索 5 张常规地图、8 张奖励地图、9 张挑战地图、特殊与隐藏关，以及三条邮路的 17 章冒险。
+**[进入游戏大厅](https://zhangweijie1996.github.io/game-spark/)**　·　[尸潮突围](https://zhangweijie1996.github.io/game-spark/dead-rush/)　·　[喵堡齐射](https://zhangweijie1996.github.io/game-spark/sky-salvo/)　·　[锈湾防线](https://zhangweijie1996.github.io/game-spark/rust-bay/)　·　[喵喵幸存者](https://zhangweijie1996.github.io/game-spark/meow-survivors/)　·　[外星插班生](https://zhangweijie1996.github.io/game-spark/recess-riot/)
+
+在[《外星插班生》](https://zhangweijie1996.github.io/game-spark/recess-riot/)里，用方向键走位，按 A 和 S 连击、抓摔和投掷，追着飞碟钥匙跑过十二站。也可以直接开一局[篮球乱斗](https://zhangweijie1996.github.io/game-spark/recess-riot/#hoops)或[足球乱斗](https://zhangweijie1996.github.io/game-spark/recess-riot/#match)。
+
+[《喵喵幸存者》](https://zhangweijie1996.github.io/game-spark/meow-survivors/)支持[实机演示与接管](https://zhangweijie1996.github.io/game-spark/meow-survivors/#demo)。带着最多四只猫夜巡，找齐地图神器，守到 30 分钟迎战子夜死神。可探索 5 张常规地图、8 张奖励地图、9 张挑战地图、特殊与隐藏关，以及三条邮路的 17 章冒险。
 
 点上方链接即可在线玩，支持键鼠和触屏。无需登录，进度保存在当前浏览器。两人一起玩《喵堡齐射》时，打开海图选择「双人对决」，共用一台设备轮流操作。
 
-在[《锈湾防线》](rust-bay/README.md)里，率领步兵穿过蓝门，拾币架炮，迎击港口的感染者和巨人。打开[实机演示](https://pro-temp.github.io/game-spark/rust-bay/#demo)，随时可以接管小队。
+在[《锈湾防线》](rust-bay/README.md)里，率领步兵穿过蓝门，拾币架炮，迎击港口的感染者和巨人。打开[实机演示](https://zhangweijie1996.github.io/game-spark/rust-bay/#demo)，随时可以接管小队。
 
-[![Game Spark 游戏大厅，选择《尸潮突围》《喵堡齐射》《锈湾防线》《喵喵幸存者》或《外星插班生》](docs/game-spark.jpg)](https://pro-temp.github.io/game-spark/)
+[![Game Spark 游戏大厅，选择《尸潮突围》《喵堡齐射》《锈湾防线》《喵喵幸存者》或《外星插班生》](docs/game-spark.jpg)](https://zhangweijie1996.github.io/game-spark/)
 
-在线版按需加载图片和音频。离线游玩时，在[游戏大厅](https://pro-temp.github.io/game-spark/)点击对应卡片右下角的下载按钮，保存后双击 HTML 即可开玩。网页版和离线版的存档各自独立。
+在线版按需加载图片和音频。离线游玩时，在[游戏大厅](https://zhangweijie1996.github.io/game-spark/)点击对应卡片右下角的下载按钮，保存后双击 HTML 即可开玩。网页版和离线版的存档各自独立。
 
 直接双击本地大厅时，部分浏览器会把下载链接当作打开游戏。此时复制游戏子目录内构建好的 `index.html`，按下表改名即可带走。
 
 | 游戏 | 下载文件名 | 玩法和构建 |
 | --- | --- | --- |
-| [尸潮突围 · Dead Rush](https://pro-temp.github.io/game-spark/dead-rush/) | `Dead-Rush.html` | [游戏说明](dead-rush/README.md) |
-| [喵堡齐射 · Sky Salvo](https://pro-temp.github.io/game-spark/sky-salvo/) | `Sky-Salvo.html` | [游戏说明](sky-salvo/README.md) |
-| [锈湾防线 · Rust Bay](https://pro-temp.github.io/game-spark/rust-bay/) | `Rust-Bay.html` | [游戏说明](rust-bay/README.md) |
-| [喵喵幸存者 · Meow Survivors](https://pro-temp.github.io/game-spark/meow-survivors/) | `Meow-Survivors.html` | [游戏说明](meow-survivors/README.md) |
-| [外星插班生 · Recess Riot](https://pro-temp.github.io/game-spark/recess-riot/) | `Recess-Riot.html` | [游戏说明](recess-riot/README.md) |
+| [尸潮突围 · Dead Rush](https://zhangweijie1996.github.io/game-spark/dead-rush/) | `Dead-Rush.html` | [游戏说明](dead-rush/README.md) |
+| [喵堡齐射 · Sky Salvo](https://zhangweijie1996.github.io/game-spark/sky-salvo/) | `Sky-Salvo.html` | [游戏说明](sky-salvo/README.md) |
+| [锈湾防线 · Rust Bay](https://zhangweijie1996.github.io/game-spark/rust-bay/) | `Rust-Bay.html` | [游戏说明](rust-bay/README.md) |
+| [喵喵幸存者 · Meow Survivors](https://zhangweijie1996.github.io/game-spark/meow-survivors/) | `Meow-Survivors.html` | [游戏说明](meow-survivors/README.md) |
+| [外星插班生 · Recess Riot](https://zhangweijie1996.github.io/game-spark/recess-riot/) | `Recess-Riot.html` | [游戏说明](recess-riot/README.md) |
+| [掌门请留步 · Sect Master](https://zhangweijie1996.github.io/game-spark/sect-master/) | `Sect-Master.html` | [游戏说明](sect-master/README.md) |
 
 《尸潮突围》和《锈湾防线》需要支持 WebGL 2 的浏览器。角色、波次和局域网启动方式见游戏说明。[宣传片目录](pv/README.md)保留了两套独立工程。新片《高阶觉醒》穿插三维角色动作与实机战斗，可看 [1080p 完整版](https://github.com/pro-temp/game-spark/releases/download/media-v1/Dead-Rush-Ascension.mp4) 或 [720p 分享版](https://github.com/pro-temp/game-spark/releases/download/media-v1/Dead-Rush-Ascension-720p.mp4)。
 
@@ -37,6 +42,7 @@
 | 锈湾防线 | [rust-bay/src/locales/zh-CN.js](rust-bay/src/locales/zh-CN.js) | `npm --prefix rust-bay run build` |
 | 喵喵幸存者 | [meow-survivors/src/locales/zh-CN.js](meow-survivors/src/locales/zh-CN.js) | `npm --prefix meow-survivors run build` |
 | 外星插班生 | [recess-riot/src/locales/zh-CN.js](recess-riot/src/locales/zh-CN.js) | `npm --prefix recess-riot run build` |
+| 掌门请留步 | [sect-master/src/locales/zh-CN.js](sect-master/src/locales/zh-CN.js) | `npm --prefix sect-master run build` |
 
 喵堡齐射的开发版另运行 `npm --prefix sky-salvo run build:dev`。新增语言时复制本游戏的文案文件，翻译内容并更新 `page.lang`，再将该游戏 `src/copy.js` 的导出路径指向新文件。详见[文案约定](AGENTS.md#游戏文案)。
 
@@ -75,6 +81,8 @@ npm --prefix meow-survivors ci
 npm --prefix meow-survivors run build
 npm --prefix recess-riot ci
 npm --prefix recess-riot run build
+npm --prefix sect-master ci
+npm --prefix sect-master run build
 node tools/games.mjs check
 node tools/pages.mjs
 ```
@@ -96,7 +104,7 @@ npm --prefix ./tools run typecheck
 
 首次克隆后按[素材入库说明](docs/assets.md)开启本地提交钩子。原画上限 3 MiB，大厅展示图 384 KiB，其他图片 1 MiB，单个文件总上限 5 MiB。原画导入后一起暂存图片和校验表，运行 `node tools/assets.mjs check` 验证无损编码、像素一致性和重复素材。
 
-分支推送和 PR 都会运行[素材检查](https://github.com/pro-temp/game-spark/actions/workflows/assets.yml)。`main` 保持可直接推送，手动发布时会再次检查完整历史和素材。失败会阻止构建与部署，已上线版本不受影响。
+分支推送和 PR 都会运行[素材检查](https://github.com/zhangweijie1996/game-spark/actions/workflows/assets.yml)。`main` 保持可直接推送，手动发布时会再次检查完整历史和素材。失败会阻止构建与部署，已上线版本不受影响。
 
 ## 再加一款游戏
 
@@ -106,14 +114,15 @@ npm --prefix ./tools run typecheck
 
 ## 发布游戏大厅
 
-地址为 [pro-temp.github.io/game-spark](https://pro-temp.github.io/game-spark/)。GitHub Pages 的发布来源是 GitHub Actions。每次上线都手动发起，推送源码不会改变当前网站。
+地址为 [zhangweijie1996.github.io/game-spark](https://zhangweijie1996.github.io/game-spark/)。GitHub Pages 的发布来源是 GitHub Actions。每次上线都手动发起，推送源码不会改变当前网站。
 
 1. 完成本地检查和试玩，将源码推送到 `main`。
-2. 打开 [Actions → 发布游戏大厅](https://github.com/pro-temp/game-spark/actions/workflows/pages.yml)，点 **Run workflow**，选择 `main` 并运行。
+2. 打开 [Actions → 发布游戏大厅](https://github.com/zhangweijie1996/game-spark/actions/workflows/pages.yml)，点 **Run workflow**，选择 `main` 并运行。
 3. [工作流](.github/workflows/pages.yml)先运行[素材检查](.github/workflows/assets.yml)。通过后安装锁定的依赖、构建各款游戏，按[大厅引用](tools/lobby.mjs)和构建清单收集在线资源与离线下载，再部署到 Pages。无需维护 `gh-pages` 分支。
 4. 部署成功后，用未登录的浏览器验证游戏、预览和下载。对照构建日志中对应的 `offline.html` 校验值，断网后打开下载的文件确认可以游玩。
 
 ```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath .\Sect-Master.html
 Get-FileHash -Algorithm SHA256 -LiteralPath .\Dead-Rush.html
 Get-FileHash -Algorithm SHA256 -LiteralPath .\Sky-Salvo.html
 Get-FileHash -Algorithm SHA256 -LiteralPath .\Rust-Bay.html

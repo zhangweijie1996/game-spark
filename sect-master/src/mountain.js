@@ -182,60 +182,16 @@ function station(w, t, still) {
   const progress = Math.max(0, (local - duration) / (interval - duration))
   w.x = x + (u - x) * pos
   w.y = y + (v - y) * pos
-  w.scale = size * w.depth * (u > x ? 1 : -1)
+  w.scale = size * (u > x ? 1 : -1)
   w.move = still ? 0 : smooth(elapsed * 9) * smooth((1 - elapsed) * 9)
   w.stride = (pos * Math.hypot(u - x, v - y) * Math.PI) / (17 * size)
   w.swing = job === 'train' ? (still ? 0.4 : progress) : 0
   w.kneel = job === 'farm' ? (still ? 0.85 : smooth(progress * 2.5) * smooth((1 - progress) * 2.6)) : 0
 }
 
-// Split a busy location into practice positions. Each worker can walk
-// inside a short stretch of the terrain without walking through their neighbours.
-function assignRoutes(roster) {
-  const actors = roster.slice(0, 16).map(({ id, job }, order) => ({
-    order,
-    id,
-    job,
-    portrait: identity(id).portrait,
-    route: paths[job],
-    depth: 1,
-  }))
-  for (const job of Object.keys(paths)) {
-    const group = actors.filter((w) => w.job === job)
-    if (group.length < 2) continue
-    const rows = Math.ceil(group.length / 4)
-    const road = job === 'trade' || job === 'patrol'
-    const path = paths[job]
-    const [left, right, base, slope] = road
-      ? [path[0][0], path.at(-1)[0], 0, 0]
-      : job === 'farm'
-        ? [220, 493, 658, 0.12]
-        : [676, 984, 479, 0]
-    group.forEach((w, i) => {
-      const row = Math.floor(i / 4)
-      const count = Math.min(4, group.length - row * 4)
-      const gap = (right - left) / count
-      const offset = row - (rows - 1) / 2
-      const x = left + ((i % 4) + 0.5) * gap + offset * 13
-      const stride = Math.min(37, gap * 0.18)
-      const point = (at) => {
-        if (!road) return [at, base + slope * (at - (left + right) / 2) + offset * 29 + (i % 2 ? 10 : -8)]
-        const k = Math.max(
-          0,
-          path.findLastIndex((p) => p[0] <= at)
-        )
-        const [start, y] = path[k]
-        const [end, v] = path[Math.min(k + 1, path.length - 1)]
-        return [at, y + ((v - y) * (at - start)) / Math.max(1, end - start) + offset * 10]
-      }
-      w.depth = 1 - 0.09 * (rows - 1) + offset * 0.035
-      w.route = [point(x - stride), point(x + stride)]
-    })
-  }
-  return actors
-}
-
-export function animateMountain(canvas, state, onDisciple) {
+// One walker stands for each occupied duty. Refresh this small set when
+// the HUD changes instead of walking the entire roll on every animation frame.
+export function animateMountain(canvas, state, onDuty) {
   const c = canvas.getContext('2d')
   canvas.width = width
   canvas.height = height
@@ -246,6 +202,7 @@ export function animateMountain(canvas, state, onDisciple) {
   ])
   let walkers = [],
     month = -1,
+    representatives,
     still,
     last = 0,
     time = 0
@@ -253,11 +210,13 @@ export function animateMountain(canvas, state, onDisciple) {
     const rect = canvas.getBoundingClientRect()
     const x = ((event.clientX - rect.left) * width) / rect.width
     const y = ((event.clientY - rect.top) * height) / rect.height
-    return walkers.findLast((w) => Math.abs(w.x - x) < 26 && y > w.y - 65 && y < w.y + 7)
+    const reachX = Math.max(26, (20 * width) / rect.width)
+    const reachY = Math.max(36, (20 * height) / rect.height)
+    return walkers.findLast((w) => Math.abs(w.x - x) < reachX && Math.abs(w.y - 29 - y) < reachY)
   }
   canvas.addEventListener('click', (e) => {
     const person = underPointer(e)
-    if (person) onDisciple(person.id)
+    if (person) onDuty(person.job)
   })
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse') canvas.style.cursor = underPointer(e) ? 'pointer' : ''
@@ -265,11 +224,7 @@ export function animateMountain(canvas, state, onDisciple) {
   function paint(ms) {
     const s = state()
     const quiet = document.body.classList.contains('still')
-    const changed =
-      still !== quiet ||
-      month !== s.month ||
-      walkers.length !== Math.min(16, s.roster.length) ||
-      walkers.some((w) => s.roster[w.order].id !== w.id || s.roster[w.order].job !== w.job)
+    const changed = still !== quiet || month !== s.month || representatives !== s.representatives
     const paused = document.hidden || document.querySelector('dialog[open]') !== null
     if (changed || (!paused && !quiet && ms - last >= 30)) {
       const delta = Math.min(90, ms - last) / 1000
@@ -277,7 +232,13 @@ export function animateMountain(canvas, state, onDisciple) {
       still = quiet
       if (changed) {
         month = s.month
-        walkers = assignRoutes(s.roster)
+        representatives = s.representatives
+        walkers = representatives.map(({ id, job }) => ({
+          id,
+          job,
+          portrait: identity(id).portrait,
+          route: paths[job],
+        }))
       }
       if (!still) time += delta
       c.clearRect(0, 0, width, height)

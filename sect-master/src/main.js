@@ -28,6 +28,14 @@ import {
   trainPet,
 } from './jianghu.js'
 import { MenuTrail } from './navigation.js'
+import {
+  directoryPage,
+  directoryContent,
+  mountainDuties,
+  rosterOptions,
+  rosterResults,
+  rosterSheet,
+} from './roster.js'
 import { firstTrialLesson } from './tutorial.js'
 import atlas from '../assets/world.webp'
 import encounter from '../assets/dragon.webp'
@@ -164,13 +172,13 @@ try {
 
 selected = s.roster[0].id
 let locationId = 6,
-  mode = '',
-  query = '',
-  filter = 'all',
-  sort = 'join',
-  page = 0,
-  bulk = false,
-  report
+  report,
+  rosterView = rosterOptions(),
+  rosterBookmark,
+  mountainView,
+  directoryOpen = false,
+  directoryIndex = 0,
+  directoryMember = null
 document.documentElement.style.setProperty('--atlas', `url("${atlas}")`)
 document.documentElement.style.setProperty('--encounter', `url("${encounter}")`)
 for (const [key, url] of Object.entries({
@@ -226,23 +234,6 @@ function vista(place) {
     arena: [49, 49],
   }[place]
   return `<span aria-hidden="true" class="vista" style="--x:${x}%;--y:${y}%"></span>`
-}
-function filtered() {
-  const student = mode === 'teacher' ? s.roster.find((d) => d.id === selected) : null
-  const list = s.roster.filter((d) => {
-    if (query && !nameOf(d.id).includes(query)) return false
-    if (student && (d.id === selected || d.post < 1 || d.rank <= student.rank)) return false
-    if (mode === 'friend' && (d.id === selected || d.peer !== null)) return false
-    return (
-      filter === 'all' ||
-      filter === d.job ||
-      filter === String(d.post) ||
-      (filter === 'ready' && d.xp === need(d) && d.rank < maxRank)
-    )
-  })
-  if (sort === 'power') list.sort((a, b) => strength(b) - strength(a))
-  if (sort === 'age') list.sort((a, b) => lifespan(a) - ageOf(s, a) - (lifespan(b) - ageOf(s, b)))
-  return list
 }
 const title = () => esc(s.title || t.sect)
 function toast(text) {
@@ -353,7 +344,7 @@ function render() {
   lesson = firstTrialLesson(s)
   const tutoring = lesson && !hideTutorial && !unreadable
   hud.classList.toggle('tutoring', Boolean(tutoring))
-  const hudTeam = s.roster.slice(0, 4)
+  mountainView = { month: s.month, representatives: mountainDuties(s.roster) }
   hud.innerHTML = `
     <header>
       ${button('hall', `<i class="crest">${icon('crest')}</i><span><strong>${title()}</strong><small>${date(s.month)} <b>${season(s.month)}</b></small></span>`, 'brand')}
@@ -370,9 +361,11 @@ function render() {
     </button>
 
     <div class="orders">${button('time', icon('history') + v.time)}${button(s.assault !== null ? 'warning' : 'legacy', icon(s.assault !== null ? 'arena' : 'crest') + (s.assault !== null ? v.watch : v.legacy), s.assault !== null ? 'alert' : '')}</div>
-    <div class="disciples">
-      ${hudTeam.map((d) => button('person:' + d.id, `<span class="ring" style="--percent:${(100 * d.xp) / need(d)}%">${face(d.id)}</span><b>${nameOf(d.id)}</b><small>${d.xp >= need(d) ? t.pending : jobsText[d.job]}</small>`, d.xp >= need(d) ? 'ripe' : '')).join('')}
-      ${button(s.roster.length > 4 ? 'roster' : 'gate', icon(s.roster.length > 4 ? 'roster' : 'plus') + `<b>${s.roster.length > 4 ? t.rosterShort : t.recruit}</b>`, 'extra')}
+    <div class="directory">
+      <button type="button" data-act="directory" class="directory-toggle" aria-controls="directoryList" aria-expanded="false">
+        ${icon('roster')}<b>${t.directory}</b>${icon('more')}
+      </button>
+      <section id="directoryList" aria-label="${t.directoryList}" hidden></section>
     </div>
     <button data-act="${s.pending !== null ? 'event' : 'history'}" class="message">
       <span>${icon(s.pending !== null ? 'event' : 'history')}${s.pending !== null ? t.event : t.history} ${icon('more')}</span>
@@ -396,7 +389,28 @@ function render() {
     <div class="swipe">‹　${t.pan}　›</div>
     ${storageError || unreadable ? button('settings', unreadable ? t.invalid : t.storage, 'storage') : ''}`
   syncAudio()
-  if (tutoring) {
+  renderDirectory()
+}
+
+function renderDirectory() {
+  const toggle = hud.querySelector('[data-act="directory"]')
+  const region = hud.querySelector('#directoryList')
+  toggle.setAttribute('aria-expanded', String(directoryOpen))
+  region.hidden = !directoryOpen
+  if (directoryOpen) {
+    const items = directoryPage(s.roster, directoryIndex)
+    directoryIndex = items.page
+    region.innerHTML = directoryContent(items)
+  } else {
+    region.replaceChildren()
+    directoryMember = null
+  }
+  const previous = hud.querySelector('.guide-target')
+  if (previous) {
+    previous.classList.remove('guide-target')
+    previous.removeAttribute('aria-describedby')
+  }
+  if (hud.classList.contains('tutoring')) {
     const aim =
       lesson.route === 'journey'
         ? 'nav [data-act="journey"]'
@@ -406,6 +420,16 @@ function render() {
     const target = hud.querySelector(aim) ?? hud.querySelector('.go-guide')
     target.classList.add('guide-target')
     target.setAttribute('aria-describedby', 'lessonText')
+  }
+}
+function turnDirectory(step, focus = false) {
+  const next = directoryPage(s.roster, directoryIndex + step)
+  if (next.page === directoryIndex) return
+  directoryIndex = next.page
+  renderDirectory()
+  if (focus) {
+    const control = hud.querySelector(`[data-act="directoryPage:${step}"]:not(:disabled)`)
+    ;(control ?? hud.querySelector('.directory-person')).focus({ preventScroll: true })
   }
 }
 function members(active) {
@@ -422,14 +446,30 @@ function omenPanel() {
   return `<div class="tale"><h3>${title}</h3><p>${story(nameOf(id))}</p><small>${v.omenHint}</small>
    <div class="actions">${button('omen:keep', v.extend, 'primary', d.extension >= 30)}${button('omen:share', v.share(2 + zone))}</div></div>`
 }
+function sheetPosition(control = document.activeElement) {
+  return {
+    top: sheet.querySelector('.body')?.scrollTop ?? 0,
+    left: sheet.querySelector('.members')?.scrollLeft ?? 0,
+    focus: control?.dataset?.act,
+    draft: sheet.querySelector('#query, #sectName')?.value,
+  }
+}
+
+// The quick directory and the main roll have separate, session-only positions.
+// Temporary party, mentor and friend selection must not replace this bookmark.
+function rememberRoster(control) {
+  if (screen !== 'roster' || rosterView.mode) return
+  const position = sheetPosition(control)
+  if (!position.focus?.startsWith('person:')) position.focus = undefined
+  rosterBookmark = { view: { ...rosterView }, position }
+}
 function goBack() {
   const previous = menus.back()
   if (!previous) {
     sheet.close()
     return
   }
-  ;({ selected, slot, gearSlot, manualKey, worldMatch, locationId, mode, query, filter, sort, page, bulk } =
-    previous)
+  ;({ selected, slot, gearSlot, manualKey, worldMatch, locationId, rosterView } = previous)
   if (!s.roster.some((d) => d.id === selected)) selected = s.roster[0].id
   show(previous.route, false, previous)
 }
@@ -442,12 +482,8 @@ function show(route, keepScroll = false, restored) {
   if (route !== 'confirmPath') pathChoice = null
   if (route !== 'smithOrder') smithChoice = null
   if (route !== 'manualOrder') studyGrade = false
-  const position = {
-    top: sheet.querySelector('.body')?.scrollTop ?? 0,
-    left: sheet.querySelector('.members')?.scrollLeft ?? 0,
-    focus: document.activeElement?.dataset?.act,
-    draft: sheet.querySelector('#query, #sectName')?.value,
-  }
+  const position = sheetPosition()
+  if (screen === 'roster' && route === 'person') position.focus = 'person:' + selected
   screen = route
   sound.scene(route)
   if (route === 'result' && result.won && !restored) sound.effect(result.gather ? 'coins' : 'bell')
@@ -460,36 +496,10 @@ function show(route, keepScroll = false, restored) {
     content = '',
     symbol = route
   if (route === 'roster') {
-    heading = mode === 'teacher' ? v.mentor : mode === 'friend' ? v.friend : mode === 'party' ? v.troops : t.status
-    const list = filtered()
-    const pages = Math.max(1, Math.ceil(list.length / 10))
-    page = Math.min(page, pages - 1)
-    const filters = [['all', v.all], ['ready', t.pending], ...Object.entries(jobsText), ...Object.entries(v.posts)]
-    const order = [
-      ['join', v.byJoin],
-      ['power', v.byPower],
-      ['age', v.byAge],
-    ]
-    content =
-      (mode
-        ? ''
-        : `<div class="line"><b>${t.cap(s.roster.length, capacity(s))}</b>${button('bulk', v.batch, bulk ? 'on' : '')}${button('gate', t.recruitNow, 'primary')}</div>`) +
-      `<form class="filters"><select id="filter" aria-label="${v.all}">${filters.map(([key, label]) => `<option value="${key}" ${filter === key ? 'selected' : ''}>${label}</option>`).join('')}</select><select id="sort" aria-label="${v.byJoin}">${order.map(([key, label]) => `<option value="${key}" ${sort === key ? 'selected' : ''}>${label}</option>`).join('')}</select>
-     <input type="search" maxlength="8" id="query" value="${esc(query)}" placeholder="${v.search}" aria-label="${v.search}"><button>${v.searchGo}</button></form>
-    ${bulk && !mode ? `<p>${v.count(list.length)} · ${v.batchHint}</p><div class="actions mini">${[...jobs, 'auto'].map((k) => button('assign:' + k, jobsText[k] ?? v.match, '', !list.length)).join('')}</div>` : ''}
-    <div class="list">${
-      list
-        .slice(page * 10, page * 10 + 10)
-        .map((m) =>
-          button(
-            (mode ? 'select:' : 'person:') + m.id,
-            `${face(m.id)}<span class="grow"><b>${nameOf(m.id)} · ${realm(m)}</b><small>${s.master === m.id ? t.master : s.heir === m.id ? v.heir : v.posts[m.post]} · ${jobsText[m.job]} · ${t.power} ${strength(m)}</small><span class="bar"><i style="width:${(100 * m.xp) / need(m)}%"></i></span></span><em>${sort === 'age' ? v.life(ageOf(s, m), lifespan(m)) : m.rank === maxRank ? t.max : m.xp === need(m) ? t.pending : m.xp + '/' + need(m)}</em>${icon('more')}`,
-            'row'
-          )
-        )
-        .join('') || `<p>${mode ? v.noCandidate : v.empty}</p>`
-    }</div>
-    ${pages > 1 ? `<div class="line">${button('page:-1', v.prev, '', page === 0)}${v.pager(page + 1, pages)}${button('page:1', v.next, '', page === pages - 1)}</div>` : ''}`
+    const roster = rosterSheet(s, selected, rosterView)
+    rosterView = { ...rosterView, page: roster.page }
+    heading = roster.heading
+    content = roster.content
   } else if (route === 'person') {
     symbol = 'roster'
     heading = t.disciple
@@ -880,16 +890,17 @@ function show(route, keepScroll = false, restored) {
       manualKey,
       worldMatch,
       locationId,
-      mode,
-      query,
-      filter,
-      sort,
-      page,
-      bulk,
+      rosterView,
     },
     position
   )
-  const back = menus.previous?.label ?? (route === 'person' || buildings.includes(route) ? t.done : '')
+  const back =
+    menus.previous?.label ??
+    (route === 'person' && directoryMember === id
+      ? t.directory
+      : route === 'person' || buildings.includes(route)
+        ? t.done
+        : '')
   const motion = restored ? 'returning' : entered ? 'entering' : ''
   if (notice.parentElement === sheet) document.body.append(notice)
   notice.classList.remove('show')
@@ -952,11 +963,14 @@ function feedback(text, route = screen) {
   toast(text)
 }
 
+function changeRoster(changes) {
+  rosterView = { ...rosterView, page: 0, ...changes }
+  show('roster')
+}
+
 sheet.addEventListener('submit', (event) => {
   event.preventDefault()
-  query = sheet.querySelector('#query').value.trim()
-  page = 0
-  show('roster')
+  changeRoster({ query: sheet.querySelector('#query').value.trim() })
 })
 sheet.addEventListener('input', (event) => {
   if (event.target.id !== 'volume') return
@@ -974,11 +988,58 @@ sheet.addEventListener('change', (event) => {
   }
   const target = event.target
   if (target.id !== 'filter' && target.id !== 'sort') return
-  if (target.id === 'filter') filter = target.value
-  else sort = target.value
-  query = sheet.querySelector('#query').value.trim()
-  page = 0
-  show('roster')
+  changeRoster({ [target.id]: target.value, query: sheet.querySelector('#query').value.trim() })
+})
+// Three visible names per page. A wheel notch or one vertical swipe moves
+// a single page, and never activates the portrait that happened to be under it.
+let lastDirectoryTurn = -Infinity,
+  swipeStart
+hud.addEventListener(
+  'wheel',
+  (event) => {
+    if (!event.target.closest('#directoryList') || event.ctrlKey || !event.deltaY) return
+    if (event.timeStamp - lastDirectoryTurn < 220) return
+    lastDirectoryTurn = event.timeStamp
+    turnDirectory(Math.sign(event.deltaY))
+  },
+  { passive: true }
+)
+hud.addEventListener(
+  'touchstart',
+  (event) => {
+    swipeStart = event.touches.length === 1 && event.target.closest('#directoryList') ? event.touches[0] : null
+  },
+  { passive: true }
+)
+hud.addEventListener(
+  'touchend',
+  (event) => {
+    if (!swipeStart) return
+    const start = swipeStart,
+      end = event.changedTouches[0]
+    swipeStart = null
+    const distance = start.clientY - end.clientY
+    if (Math.abs(distance) < 32 || Math.abs(distance) < Math.abs(start.clientX - end.clientX)) return
+    if (event.cancelable) event.preventDefault()
+    turnDirectory(Math.sign(distance))
+  },
+  { passive: false }
+)
+document.addEventListener(
+  'click',
+  (event) => {
+    if (directoryOpen && !sheet.open && !event.target.closest('.directory')) {
+      directoryOpen = false
+      renderDirectory()
+    }
+  },
+  true
+)
+document.addEventListener('keydown', (event) => {
+  if (!directoryOpen || sheet.open || event.key !== 'Escape') return
+  directoryOpen = false
+  renderDirectory()
+  hud.querySelector('.directory-toggle').focus({ preventScroll: true })
 })
 document.addEventListener('click', (event) => {
   const control = event.target.closest('[data-act]')
@@ -1013,42 +1074,44 @@ document.addEventListener('click', (event) => {
         else hud.querySelector('.turn').focus({ preventScroll: true })
       } else if (lesson.route.startsWith('person:')) {
         selected = lesson.id
-        mode = ''
         show('person')
       } else show(lesson.route)
       break
     }
+    case 'directory':
+      directoryOpen = !directoryOpen
+      renderDirectory()
+      break
+    case 'directoryPage':
+      turnDirectory(n, true)
+      break
+    case 'duty':
+      changeRoster({ duty: arg, query: sheet.querySelector('#query').value.trim() })
+      break
     case 'bulk':
-      bulk = !bulk
-      show('roster')
+      changeRoster({ bulk: !rosterView.bulk, page: rosterView.page })
       break
     case 'assign': {
-      const list = filtered()
+      const { list } = rosterResults(s, selected, rosterView)
       for (const m of list) m.job = arg === 'auto' ? identity(m.id).stats[3] : arg
-      filter = 'all'
-      query = ''
-      page = 0
+      rosterView = { ...rosterView, bulk: false, page: 0 }
       feedback(v.assign(list.length))
       break
     }
     case 'list':
-    case 'roster':
-      mode = arg ?? ''
-      page = 0
-      bulk = false
-      query = ''
-      filter = 'all'
-      sort = mode === 'party' || mode === 'teacher' ? 'power' : 'join'
-      show('roster')
+    case 'roster': {
+      const bookmark = act === 'roster' && !sheet.open ? rosterBookmark : null
+      rosterView = bookmark?.view ?? rosterOptions(arg)
+      show('roster', false, bookmark?.position)
       break
+    }
     case 'page':
-      page += n
-      show('roster')
+      changeRoster({ page: rosterView.page + n })
       break
     case 'select':
-      if (mode !== 'party') {
+      if (rosterView.mode !== 'party') {
         const member = s.roster.find((x) => x.id === n)
-        if (relate(s, d, member, mode === 'teacher' ? 'teacher' : 'tea')) {
+        if (relate(s, d, member, rosterView.mode === 'teacher' ? 'teacher' : 'tea')) {
           save()
           goBack()
         } else toast(v.blocked)
@@ -1293,7 +1356,7 @@ document.addEventListener('click', (event) => {
       break
     }
     case 'person':
-      mode = ''
+      if (control.closest('#directoryList')) directoryMember = n
       selected = n
       show('person')
       break
@@ -1403,6 +1466,10 @@ document.addEventListener('click', (event) => {
       locationId = 6
       report = null
       slot = 0
+      rosterView = rosterOptions()
+      rosterBookmark = undefined
+      directoryOpen = false
+      directoryIndex = 0
       save()
       sheet.close()
       break
@@ -1424,9 +1491,11 @@ picker.onchange = async () => {
   if (sheet.open && screen === 'settings') show('load')
 }
 sheet.addEventListener('click', (e) => {
+  rememberRoster(e.target.closest('[data-act]'))
   if (e.target === sheet) sheet.close()
 })
 sheet.addEventListener('cancel', (event) => {
+  rememberRoster()
   if (!menus.previous) return
   event.preventDefault()
   goBack()
@@ -1435,7 +1504,11 @@ sheet.addEventListener('close', () => {
   if (sheet.open) return
   menus.clear()
   pathChoice = null
-  mode = ''
+  if (directoryMember !== null) {
+    const source = hud.querySelector(`#directoryList [data-act="person:${directoryMember}"]`)
+    ;(source ?? hud.querySelector('.directory-toggle')).focus({ preventScroll: true })
+    directoryMember = null
+  }
   playback?.stop()
   playback = undefined
   screen = ''
@@ -1450,10 +1523,10 @@ centerMap()
 window.addEventListener('resize', centerMap)
 animateMountain(
   document.querySelector('#life'),
-  () => s,
-  (id) => {
-    selected = id
+  () => mountainView,
+  (duty) => {
     if (!s.muted) sound.activate(s, 'tap')
-    show('person')
+    rosterView = rosterOptions('', duty)
+    show('roster')
   }
 )

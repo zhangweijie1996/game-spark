@@ -35,6 +35,8 @@ import {
   rosterOptions,
   rosterResults,
   rosterSheet,
+  breakthroughTools,
+  breakthroughSheet,
 } from './roster.js'
 import { firstTrialLesson } from './tutorial.js'
 import atlas from '../assets/world.webp'
@@ -74,6 +76,13 @@ import {
   price,
   siteCap,
   recruitCost,
+  gateVisitors,
+  gateNotables,
+  visitorCost,
+  refreshVisitors,
+  canAdvance,
+  planBreakthroughs,
+  performBreakthroughs,
   upgrade,
   learn,
   brew,
@@ -101,7 +110,6 @@ import {
   escapeHTML as esc,
   ui as t,
   tutorial as guide,
-  people,
   v4 as v,
   places,
   item,
@@ -146,6 +154,7 @@ let s = newGame(),
   recap,
   imported,
   pathChoice,
+  riseOrder,
   smithChoice,
   studyGrade = false,
   gearSlot = 'weapon',
@@ -276,6 +285,7 @@ const cueFor = {
   brew: 'glass',
   gift: 'coins',
   hire: 'coins',
+  refreshVisitors: 'page',
   recipe: 'page',
 }
 const impact = (counter) => sound.effect(counter ? 'hit' : 'slash')
@@ -446,6 +456,41 @@ function omenPanel() {
   return `<div class="tale"><h3>${title}</h3><p>${story(nameOf(id))}</p><small>${v.omenHint}</small>
    <div class="actions">${button('omen:keep', v.extend, 'primary', d.extension >= 30)}${button('omen:share', v.share(2 + zone))}</div></div>`
 }
+function gateContent() {
+  const notables = gateNotables(s)
+  const full = s.roster.length >= capacity(s)
+  const row = (id) => {
+    const { profile, stats } = identity(id)
+    const price = recruitCost(id)
+    return `<div class="row gate-row">${face(id)}
+      <span class="grow"><b>${profile[0]} · ${profile[2]}</b>
+       <small>${profile[1]} · ${t.talent}${jobsText[stats[3]]}</small>
+       <small class="gate-stats">${t.mind} ${stats[0]}　${t.body} ${stats[1]}　${t.luck} ${stats[2]}</small></span>
+      ${button('hire:' + id, t.hire + cost('jade', price), 'primary', full || s.jade < price)}</div>`
+  }
+  return `<div class="line gate-cap"><b>${t.cap(s.roster.length, capacity(s))}</b>
+    ${full && capacity(s) < 1000 ? button('hall', places.hall[0]) : ''}</div>
+    ${full ? `<p>${capacity(s) === 1000 ? v.full : t.full}</p>` : ''}
+    ${
+      notables.length
+        ? `<section aria-label="${t.notables}">
+      <div class="gate-heading"><h3>${t.notables}</h3><small>${t.notableHint}</small></div>
+      ${notables.map(row).join('')}</section>`
+        : ''
+    }
+    <section aria-label="${t.visitors}">
+      <div class="gate-heading"><div><h3>${t.visitors}</h3><small>${t.gateHint}</small></div>
+      ${button('refreshVisitors', t.refreshVisitors)}</div>
+      <div class="gate-roll">${gateVisitors(s).map(row).join('')}</div>
+      <p>${v.batchTip(visitorCost)}</p>
+      <div class="actions gate-intake">${[5, 20, 100].map((n) => button('intake:' + n, v.bulk(n), '', full || s.jade < visitorCost)).join('')}</div>
+    </section>`
+}
+
+function breakthroughGroup(view) {
+  return view ? rosterResults(s, selected, view).list : s.roster
+}
+
 function sheetPosition(control = document.activeElement) {
   return {
     top: sheet.querySelector('.body')?.scrollTop ?? 0,
@@ -479,6 +524,7 @@ function show(route, keepScroll = false, restored) {
   playback = undefined
   let captions
   if (!sheet.open) menus.clear()
+  if (route !== 'breakthroughs') riseOrder = null
   if (route !== 'confirmPath') pathChoice = null
   if (route !== 'smithOrder') smithChoice = null
   if (route !== 'manualOrder') studyGrade = false
@@ -500,10 +546,14 @@ function show(route, keepScroll = false, restored) {
     rosterView = { ...rosterView, page: roster.page }
     heading = roster.heading
     content = roster.content
+  } else if (route === 'breakthroughs') {
+    symbol = 'pill'
+    riseOrder.plan = planBreakthroughs(s, breakthroughGroup(riseOrder.view), riseOrder.refine)
+    content = breakthroughSheet(s, riseOrder)
   } else if (route === 'person') {
     symbol = 'roster'
     heading = t.disciple
-    const ready = d.xp >= need(d) && d.rank < maxRank
+    const ready = canAdvance(d)
     content = `<div class="profile">${face(id)}<div><h3>${p[0]} <em>${s.master === id ? t.master : realm(d)}</em></h3>
       <small>${p[1]} · ${v.life(ageOf(s, d), lifespan(d))} · ${p[2]}</small><p>${p[3]}</p><b>${v.posts[d.post]} · ${v.paths[d.path]}${s.heir === id ? ' · ' + v.heir : ''}</b></div></div>
 
@@ -579,28 +629,7 @@ function show(route, keepScroll = false, restored) {
         button('furnace', t.brew, 'primary') +
         button('roster', v.batch)
     }
-    if (route === 'gate') {
-      const available = people
-          .map((_, i) => i)
-          .filter((i) => !s.retired.includes(i) && !s.roster.some((m) => m.id === i)),
-        full = s.roster.length >= capacity(s)
-      const pool = available.length
-        ? available
-            .slice(s.month % available.length)
-            .concat(available.slice(0, s.month % available.length))
-            .slice(0, 3)
-        : []
-      pool.push(s.nextId)
-      content +=
-        `<div class="line"><b>${t.cap(s.roster.length, capacity(s))}</b>${full && pool.length ? button('hall', places.hall[0]) : ''}</div><p>${full ? (capacity(s) === 1000 ? v.full : t.full) : t.gateHint}</p>` +
-        pool
-          .map(
-            (i) =>
-              `<div class="row">${face(i)}<span class="grow"><b>${nameOf(i)} · ${identity(i).profile[2]}</b><small>${identity(i).profile[1]} · ${t.talent}${jobsText[identity(i).stats[3]]}</small><small>${t.mind} ${identity(i).stats[0]}　${t.body} ${identity(i).stats[1]}　${t.luck} ${identity(i).stats[2]}</small></span>${button('hire:' + i, t.hire + cost('jade', recruitCost(i)), 'primary', full || s.jade < recruitCost(i))}</div>`
-          )
-          .join('') +
-        `<p>${v.batchTip}</p><div class="actions">${[5, 20, 100].map((n) => button('intake:' + n, v.bulk(n), '', full || s.jade < 25)).join('')}</div>`
-    }
+    if (route === 'gate') content += gateContent()
   } else if (route === 'foundry') {
     content = foundry(s, d, gearSlot)
   } else if (route === 'smithOrder') {
@@ -740,7 +769,7 @@ function show(route, keepScroll = false, restored) {
   } else if (route === 'time') {
     symbol = 'history'
     const blocked = s.assault !== null || s.pending !== null
-    content = `<h3>${date(s.month)} · ${t.lord(s.generation)}</h3><p>${v.fastHint}</p>
+    content = `<h3>${date(s.month)} · ${t.lord(s.generation)}</h3><p>${v.fastHint}${v.autoHint}</p>
     <div class="line"><b>${v.auto}</b>${button('edict', s.edict ? v.on : v.off, s.edict ? 'on' : '')}</div><div class="line">${v.pay} ${monthly(s).jade}　${t.cap(s.roster.length, capacity(s))}</div>
     ${s.assault !== null ? button('warning', v.priority, 'warning') : ''}${s.pending !== null ? button('event', v.resume, 'primary') : ''}
     <div class="actions">${button('retreat:12', v.skip(1), 'primary', blocked)}${button('retreat:60', v.skip(5), '', blocked)}${button('roster', v.batch)}</div>
@@ -801,11 +830,17 @@ function show(route, keepScroll = false, restored) {
         .join('')}</div>
       ${recap.training.length > 8 ? `<small>${v.brief(recap.training.length - 8)}</small>` : ''}
       ${recap.lines.map((line) => `<p>${esc(line)}</p>`).join('')}${recap.promoted ? `<b>${v.autoRise(recap.promoted)}</b>` : ''}
-      ${s.assault !== null ? button('warning', v.watch, 'warning') : ''}${recap.ready.length > 5 ? button('roster', t.pending + ' × ' + recap.ready.length) : ''}
-      ${recap.ready
-        .slice(0, 5)
-        .map((i) => button('person:' + i, t.brought(nameOf(i)) + icon('more'), 'actionlink'))
-        .join('')}`
+      ${s.assault !== null ? button('warning', v.watch, 'warning') : ''}`
+    const ready = s.roster.filter(canAdvance)
+    if (ready.length) {
+      content += breakthroughTools(s, ready.length)
+      content +=
+        ready.length > 5
+          ? button('readyRoster', v.seeReady(ready.length) + icon('more'), 'actionlink')
+          : ready
+              .map((m) => button('person:' + m.id, t.brought(nameOf(m.id)) + icon('more'), 'actionlink'))
+              .join('')
+    }
     if (ev !== null) {
       const tale = tales[ev]
       content +=
@@ -1098,6 +1133,43 @@ document.addEventListener('click', (event) => {
       feedback(v.assign(list.length))
       break
     }
+    case 'readyRoster':
+      rosterView = { ...rosterOptions(), filter: 'ready' }
+      show('roster')
+      break
+    case 'breakthroughs':
+      if (screen === 'roster') {
+        const query = sheet.querySelector('#query').value.trim()
+        if (query !== rosterView.query) {
+          changeRoster({ query })
+          if (!breakthroughGroup(rosterView).some(canAdvance)) {
+            toast(v.noReady)
+            break
+          }
+        }
+      }
+      riseOrder = { view: screen === 'roster' ? rosterView : null, refine: true }
+      show('breakthroughs')
+      break
+    case 'refine':
+      riseOrder.refine = !riseOrder.refine
+      show('breakthroughs', false, sheetPosition(control))
+      break
+    case 'applyBreakthroughs': {
+      const { view, refine, plan } = riseOrder
+      const done = performBreakthroughs(s, breakthroughGroup(view), refine, plan)
+      if (!done || !done.steps.length) {
+        show('breakthroughs')
+        toast(v.blocked)
+        break
+      }
+      const line = v.riseDone(done.steps.length, done.pills, done.herbs)
+      sound.effect('bell')
+      save(line)
+      goBack()
+      toast(line)
+      break
+    }
     case 'list':
     case 'roster': {
       const bookmark = act === 'roster' && !sheet.open ? rosterBookmark : null
@@ -1239,6 +1311,12 @@ document.addEventListener('click', (event) => {
     case 'estate':
       if (construction(s, arg)) feedback(t.elevated(v.estate[arg][0], tier(s.estates[arg])))
       break
+    case 'refreshVisitors':
+      refreshVisitors(s)
+      save()
+      show('gate', false, sheetPosition(control))
+      toast(t.visitorsChanged)
+      break
     case 'intake': {
       const amount = intake(s, n)
       if (amount) feedback(v.enrolled(amount))
@@ -1261,7 +1339,8 @@ document.addEventListener('click', (event) => {
     case 'edict':
       s.edict = !s.edict
       save()
-      show('time')
+      show(screen, false, sheetPosition(control))
+      toast(s.edict ? v.autoOn : v.autoOff)
       break
     case 'retreat':
       report = retreat(s, n)
@@ -1503,6 +1582,7 @@ sheet.addEventListener('cancel', (event) => {
 sheet.addEventListener('close', () => {
   if (sheet.open) return
   menus.clear()
+  riseOrder = null
   pathChoice = null
   if (directoryMember !== null) {
     const source = hud.querySelector(`#directoryList [data-act="person:${directoryMember}"]`)

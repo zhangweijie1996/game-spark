@@ -33,6 +33,239 @@
   width: 100%;
   margin: 5px 0;
 }
+.gate-heading,
+.rise-banner,
+.rise-tools,
+.rise-ledger > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gate-heading {
+  padding: 9px 12px;
+  margin-top: 12px;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #e0f5e8, #f1f9ef);
+}
+.body .gate-heading h3 {
+  font-size: 18px;
+}
+.gate-heading button,
+.gate-stats {
+  white-space: nowrap;
+}
+[data-view='gate'] .body {
+  padding-block: 12px;
+  overflow-anchor: none;
+}
+[data-view='gate'] .place-head .vista {
+  width: min(23%, 92px);
+}
+[data-view='gate'] .place-head p {
+  line-height: 1.5;
+}
+[data-view='gate'] .body hr {
+  margin: 10px 0;
+}
+.body .gate-row {
+  padding-block: 6px;
+}
+.body .gate-row small {
+  margin-top: 1px;
+}
+.body .gate-cap {
+  margin: 0;
+}
+.body .gate-heading {
+  padding-block: 6px;
+  margin-top: 8px;
+}
+
+.gate-roll .gate-row {
+  animation: appear 0.24s ease-out;
+}
+.rise-tools {
+  margin: 9px 0;
+  padding: 3px;
+  background: #f2f8f3;
+  border: 1px solid #d3e8dc;
+  border-radius: 14px;
+}
+.body .rise-open:not(:disabled) {
+  color: #78400d;
+  background: linear-gradient(118deg, #ffe4ac, #fff4d6);
+  border-color: #eab873;
+}
+.body .rise-open {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+.body .rise-switch {
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  gap: 9px;
+  font-size: 14px;
+  padding: 5px 11px;
+}
+.rise-switch span {
+  width: 34px;
+  height: 20px;
+  background: #809792;
+  border-radius: 20px;
+  padding: 3px;
+}
+.rise-switch span::before {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-radius: 50%;
+  transition: transform 0.16s;
+}
+.rise-switch[aria-checked='true'] span {
+  background: #107966;
+}
+.rise-switch[aria-checked='true'] span::before {
+  transform: translateX(14px);
+}
+.rise-banner {
+  padding: 15px;
+  background:
+    radial-gradient(circle at 85% 45%, #ffe6b6, transparent 40%), linear-gradient(110deg, #e0f6e9, #fff7e3);
+  border-radius: 16px;
+}
+.rise-faces {
+  display: flex;
+  padding-left: 12px;
+  flex-shrink: 0;
+}
+.rise-faces .face {
+  margin-left: -12px;
+}
+.body .rise-options .rise-switch {
+  padding-inline: 0;
+}
+.rise-ledger {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.rise-ledger > div {
+  padding: 12px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  background: #f3f9f4;
+  border-radius: 12px;
+}
+.rise-ledger b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.body .rise-preview p {
+  margin-bottom: 6px;
+}
+.body .rise-preview .rise-list {
+  padding: 5px 0;
+  font-size: 14px;
+  color: var(--pine);
+}
+.rise-list p {
+  max-height: min(24dvh, 150px);
+  padding-right: 6px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #8fcbbc transparent;
+}
+.body .rise-short {
+  color: #965329;
+}
+@media (max-width: 550px) {
+  .gate-heading {
+    padding: 8px;
+  }
+  .gate-heading button,
+  .body .gate-row button,
+  .body .gate-intake button {
+    padding: 6px;
+    font-size: 13px;
+  }
+  .gate-heading small,
+  .body .gate-row small {
+    font-size: 12px;
+  }
+  .body .gate-row {
+    font-size: 14px;
+  }
+  .body .rise-tools {
+    gap: 4px;
+  }
+  .body .rise-tools button {
+    padding: 5px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .rise-banner {
+    padding: 12px;
+  }
+  .body .rise-faces .face {
+    width: 38px;
+  }
+  .rise-ledger > div {
+    gap: 4px;
+    padding: 8px;
+  }
+  .rise-ledger b {
+    width: 100%;
+    text-align: center;
+  }
+  .rise-ledger span {
+    margin-right: auto;
+  }
+}
+@media (max-width: 370px) {
+  .body .gate-row .face {
+    width: 34px;
+  }
+  .body .gate-row .gate-stats {
+    word-spacing: -1px;
+    font-size: 11px;
+  }
+  .body .rise-tools button {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  .rise-open .ico {
+    display: none;
+  }
+  .body .rise-faces .face {
+    width: 32px;
+  }
+  .body .rise-preview p {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .rise-preview .rise-banner {
+    padding: 8px;
+  }
+  .body .rise-preview .actions {
+    margin-top: 10px;
+  }
+  .rise-banner {
+    flex-wrap: wrap;
+  }
+}
+@media (max-height: 520px) {
+  .rise-tools {
+    margin: 5px 0;
+  }
+  .body .rise-tools button {
+    min-height: 32px;
+    padding-block: 3px;
+  }
+}
 .roster-tools {
   gap: 8px;
   margin-top: 0;

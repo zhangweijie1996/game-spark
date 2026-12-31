@@ -1,5 +1,5 @@
 import { ageOf, lifespan, nameOf } from './lineage.js'
-import { capacity, jobs, maxRank, need, strength } from './game.js'
+import { capacity, jobs, maxRank, need, strength, canAdvance, brewCost } from './game.js'
 import { escapeHTML as esc, jobsText, realm, ui as t, v4 as v } from './copy.js'
 import { button, face } from './ui.js'
 import { icon } from './icons.js'
@@ -20,7 +20,6 @@ export function directoryPage(roster, requested) {
   return paginate(roster, requested, 3)
 }
 
-const canAdvance = (d) => d.rank < maxRank && d.xp >= need(d)
 export function directoryContent({ rows, page, pages }) {
   const portraits = rows
     .map((d) => {
@@ -125,6 +124,49 @@ function pageGroups(s, rows, view, groups) {
     .join('')
 }
 
+function switchButton(action, label, on, hint = '') {
+  return `<button type="button" class="rise-switch" role="switch" aria-checked="${on}" data-act="${action}"${hint ? ` title="${hint}"` : ''}>${label}<span aria-hidden="true"></span></button>`
+}
+
+export function breakthroughTools(s, ready) {
+  return `<div class="rise-tools">
+    ${button('breakthroughs', icon('pill') + v.riseCount(ready), 'rise-open', !ready)}
+    ${switchButton('edict', v.autoSwitch, s.edict, v.autoHint)}
+  </div>`
+}
+
+export function breakthroughSheet(s, { plan, refine, view }) {
+  const { steps, ready, pills, herbs, brewed, missing } = plan
+  const count = steps.length
+  const first = steps.slice(0, 3)
+  const scope = view
+    ? v.riseRoster(view.duty === 'all' ? v.allDuties : jobsText[view.duty], v.posts[view.filter], view.query)
+    : v.riseSect
+  const names = v.riseExtra(
+    first.map((step) => nameOf(step.id)),
+    count > first.length ? count : 0
+  )
+  return `<div class="rise-preview">
+    <div class="rise-banner">
+      <div><h3>${v.riseQuota(count, ready)}</h3>${count ? `<small>${names}</small>` : ''}</div>
+      <div class="rise-faces">${first.map(({ id }) => face(id)).join('')}</div>
+    </div>
+    <p>${esc(scope)}${v.riseHint}</p>
+    <div class="line rise-options">
+      ${switchButton('refine', v.useHerbs, refine)}
+      <small>${t.pricePill(brewCost(s))}</small>
+    </div>
+    <div class="rise-ledger">
+      <div>${icon('pill')}<span>${v.risePills}</span><b>${v.fromStock(pills, s.pill)}</b></div>
+      <div>${icon('herb')}<span>${v.riseHerbs}</span><b>${v.fromStock(herbs, s.herb)}</b></div>
+    </div>
+    ${count ? `<p>${v.riseBrew(brewed, pills + brewed)}</p>` : ''}
+    ${missing ? `<p class="rise-short">${v.riseShort(ready - count, missing)}</p>` : ''}
+    ${count > first.length ? `<details class="rise-list"><summary>${v.riseList(count)}</summary><p tabindex="0">${v.riseNames(steps.map((step) => nameOf(step.id)))}</p></details>` : ''}
+    <div class="actions">${button('back', t.cancel)}${button('applyBreakthroughs', count ? v.riseConfirm(count) : v.needMore, 'primary', !count)}</div>
+  </div>`
+}
+
 export function rosterSheet(s, selected, view) {
   const { mode, duty, filter, sort, query, bulk } = view
   const heading =
@@ -166,6 +208,7 @@ export function rosterSheet(s, selected, view) {
     pages > 1
       ? `<div class="line roster-paging">${button('page:-1', v.prev, '', page === 0)}${v.pager(page + 1, pages)}${button('page:1', v.next, '', page === pages - 1)}</div>`
       : ''
-  const content = tools + search + assignment + `<div class="list">${members}</div>` + paging
+  const rise = mode ? '' : breakthroughTools(s, list.filter(canAdvance).length)
+  const content = tools + search + rise + assignment + `<div class="list">${members}</div>` + paging
   return { heading, content, page }
 }

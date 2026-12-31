@@ -69,10 +69,13 @@ export function personal() {
     trace: [],
   }
 }
+export const gateSize = 4
+
 export function dynasty() {
   return {
     version: 4,
-    nextId: 9 + Math.floor(Math.random() * 40000),
+    nextId: people.length + Math.floor(Math.random() * 40000),
+    gateWaiting: [],
     retired: [],
     heir: null,
     ascensions: 0,
@@ -330,6 +333,23 @@ export function validateDynasty(s, ids, count) {
         count(a.generation, s.generation) &&
         count(a.end, s.month) &&
         ['pass', 'ascend', 'old'].includes(a.reason)
+    )
+  )
+    throw Error()
+  // Only people passed over when recruiting a later arrival are saved.
+  // Older V4 games already have the first visitor in nextId.
+  if (s.gateWaiting === undefined) s.gateWaiting = []
+  if (
+    !Array.isArray(s.gateWaiting) ||
+    s.gateWaiting.length >= gateSize ||
+    !s.gateWaiting.every(
+      (id, i) =>
+        historic(id) &&
+        id >= people.length &&
+        (!i || id > s.gateWaiting[i - 1]) &&
+        !ids.has(id) &&
+        !s.archive.some((entry) => entry.id === id) &&
+        !s.ancestry.some((entry) => entry.id === id)
     )
   )
     throw Error()

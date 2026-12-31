@@ -3,6 +3,7 @@ import {
   disciple,
   personal,
   dynasty,
+  gateSize,
   validateDynasty,
   ageOf,
   lifespan,
@@ -13,7 +14,7 @@ import {
 import { gearBonus, raiseGear, tierPower, validateGear } from './artifice.js'
 import { skills, bookBonus, resonance, trialBook, worldBook, validateManuals } from './manuals.js'
 import { raid, battle } from './jianghu.js'
-import { ui, v4 as v, realm, date } from './copy.js'
+import { ui, v4 as v, realm, date, people } from './copy.js'
 // Pure month-based simulation. IDs, rather than display strings, are persisted.
 export const jobs = ['train', 'farm', 'trade', 'patrol']
 export const buildings = ['hall', 'library', 'furnace', 'arena', 'garden', 'gate']
@@ -22,8 +23,10 @@ export { skills }
 export const need = (d) => 80 + d.rank * 16
 export const capacity = (s) => [0, 4, 12, 30, 60, 100, 200, 350, 550, 750, 1000][s.level.hall]
 export const maxRank = 29
+export const canAdvance = (d) => d.rank < maxRank && d.xp >= need(d)
 export const price = (s, key) => 90 * s.level[key] ** 2 + 30
-export const recruitCost = (id) => (id >= 9 ? 25 : 60 + 10 * id)
+export const visitorCost = 25
+export const recruitCost = (id) => (id >= people.length ? visitorCost : 60 + 10 * id)
 export const learnCost = (d, book) => (d.books[book] + 1) * 60
 export const brewCost = (s) => 22 - 2 * s.level.furnace
 export const advanceCost = (d) => 1 + Math.floor(d.rank / 6)
@@ -223,20 +226,12 @@ export function nextMonth(s, random = Math.random) {
     s.jade = 0
   }
   ++s.month
+  refreshVisitors(s)
   const lines = lifeMonth(s, poor)
   if (poor) lines.push(v.unpaid)
   lines.push(...raid(s, partyPower(s, s.party, null)))
-  let promoted = 0
-  if (s.edict) {
-    for (const d of s.roster) {
-      if (d.xp < need(d) || d.rank === maxRank) continue
-      const steady = chance(s, d) < 100
-      const shortage = advanceCost(d) + Number(steady) - s.pill
-      if (shortage > 0) brew(s, shortage)
-      if (advance(s, d, steady)) promoted++
-    }
-  }
-  const ready = s.roster.filter((d) => d.xp === need(d) && d.rank < maxRank).map((d) => d.id)
+  const promoted = s.edict ? performBreakthroughs(s, s.roster, true).steps.length : 0
+  const ready = s.roster.filter(canAdvance).map((d) => d.id)
   for (const line of lines) s.log.unshift(date(s.month) + '    ' + line)
   s.log.length = Math.min(60, s.log.length)
   if (s.month % 2 === 1) {
@@ -257,7 +252,7 @@ export function resolveEvent(s, pick) {
 
 export function advance(s, d, steady, random = Math.random) {
   const cost = advanceCost(d) + (steady ? 1 : 0)
-  if (d.rank >= maxRank || d.xp < need(d) || s.pill < cost) return null
+  if (!canAdvance(d) || s.pill < cost) return null
   s.pill -= cost
   if (!steady && random() * 100 >= chance(s, d)) {
     d.pity++
@@ -271,21 +266,103 @@ export function advance(s, d, steady, random = Math.random) {
   return true
 }
 
+// Use the least expensive guaranteed option for each disciple. A shortage
+// can block a high rank without blocking someone who needs fewer pills.
+export function planBreakthroughs(s, group, refine) {
+  const remaining = new Set(s.roster)
+  const supply = s.pill + (refine ? Math.floor(s.herb / brewCost(s)) : 0)
+  let ready = 0,
+    total = 0,
+    spend = 0
+  const steps = []
+  for (const d of group) {
+    if (!remaining.delete(d) || !canAdvance(d)) continue
+    const steady = chance(s, d) < 100
+    const cost = advanceCost(d) + Number(steady)
+    ready++
+    total += cost
+    if (spend + cost > supply) continue
+    spend += cost
+    steps.push({ id: d.id, rank: d.rank, steady })
+  }
+  const brewed = Math.max(0, spend - s.pill)
+  return {
+    ready,
+    steps,
+    pills: spend - brewed,
+    brewed,
+    herbs: brewed * brewCost(s),
+    missing: Math.max(0, total - supply),
+  }
+}
+
+// A confirmation is bound to the displayed members and costs. Recheck the
+// entire quote before brewing or writing to anyone's history.
+export function performBreakthroughs(s, group, refine, quote) {
+  const plan = planBreakthroughs(s, group, refine)
+  if (
+    quote &&
+    (plan.ready !== quote.ready ||
+      plan.pills !== quote.pills ||
+      plan.brewed !== quote.brewed ||
+      plan.herbs !== quote.herbs ||
+      plan.steps.length !== quote.steps.length ||
+      plan.steps.some(({ id, rank, steady }, i) => {
+        const previous = quote.steps[i]
+        return id !== previous.id || rank !== previous.rank || steady !== previous.steady
+      }))
+  )
+    return null
+  if (!plan.steps.length) return plan
+  const disciples = new Map(s.roster.map((d) => [d.id, d]))
+  if (plan.brewed) brew(s, plan.brewed)
+  for (const { id, steady } of plan.steps) advance(s, disciples.get(id), steady)
+  return plan
+}
+
+// Consecutive identities often share a root. A stride of nine spreads
+// roots and portraits while cycling through the four aptitudes.
+const visitorStride = 9
+
+// Keep the first unallocated ID as the cursor. Recruiting out of order
+// only reserves the earlier visitors, so nobody else disappears on reload.
+export function gateVisitors(s) {
+  const ids = s.gateWaiting.slice()
+  for (let next = s.nextId; ids.length < gateSize; next += visitorStride) ids.push(next)
+  return ids
+}
+
+export function refreshVisitors(s) {
+  s.nextId += (gateSize - s.gateWaiting.length) * visitorStride
+  s.gateWaiting = []
+}
+
+export function gateNotables(s) {
+  const unavailable = new Set([...s.retired, ...s.roster.map((d) => d.id)])
+  const available = people.map((_, id) => id).filter((id) => !unavailable.has(id))
+  if (!available.length) return []
+  const start = s.month % available.length
+  return available.slice(start).concat(available.slice(0, start)).slice(0, 3)
+}
+
 export function recruit(s, id) {
   if (
     !Number.isSafeInteger(id) ||
     id < 0 ||
-    (id >= 9 ? id !== s.nextId : s.retired.includes(id)) ||
+    s.retired.includes(id) ||
     s.roster.some((d) => d.id === id) ||
     s.roster.length >= capacity(s) ||
     s.jade < recruitCost(id)
   )
     return false
-  const d = disciple(id)
-  if (id >= 9) {
-    s.nextId++
-    d.job = identity(id).stats[3]
+  const wandering = id >= people.length
+  if (wandering) {
+    const visitors = gateVisitors(s)
+    if (!visitors.includes(id)) return false
+    s.nextId = Math.max(s.nextId, id + visitorStride)
+    s.gateWaiting = visitors.filter((candidate) => candidate < s.nextId && candidate !== id)
   }
+  const d = disciple(id, wandering ? identity(id).stats[3] : 'train')
   d.since = s.month
   s.roster.push(d)
   s.jade -= recruitCost(id)
@@ -295,7 +372,7 @@ export function recruit(s, id) {
 export function intake(s, n) {
   if (![5, 20, 100].includes(n)) return 0
   let total = 0
-  while (total < n && recruit(s, s.nextId)) total++
+  while (total < n && recruit(s, s.gateWaiting[0] ?? s.nextId)) total++
   return total
 }
 

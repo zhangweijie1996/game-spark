@@ -977,6 +977,12 @@
     "alpha": false,
     "rgbaSha256": "dd269b9b291ff6db291cee9f8298439e45a87b043b95ff60f023570f9b71c88e"
   },
+  "sect-master/assets/crane.webp": {
+    "width": 1254,
+    "height": 1254,
+    "alpha": true,
+    "rgbaSha256": "5e5be6c34c1346fa4e333f7ac67f4eabad43026b2a801a5a78b09f14f613a16e"
+  },
   "sect-master/assets/disciples.webp": {
     "width": 1254,
     "height": 1254,
@@ -989,11 +995,41 @@
     "alpha": false,
     "rgbaSha256": "39c47593cffd129769351e2698521acfaf9f384722d121fdd445f76b454c5b8b"
   },
+  "sect-master/assets/frontiers.webp": {
+    "width": 1774,
+    "height": 887,
+    "alpha": false,
+    "rgbaSha256": "b15f347205bb530725f5cfd0d652967eec63a7711239bf999f6d8fe49ad29ae2"
+  },
   "sect-master/assets/mountain.webp": {
     "width": 1672,
     "height": 941,
     "alpha": false,
     "rgbaSha256": "002e63d6ac3fbbb0cd2046209b9e8a48b6ad1ef9f8bee6b675c82afab068c7c3"
+  },
+  "sect-master/assets/return.webp": {
+    "width": 1902,
+    "height": 827,
+    "alpha": false,
+    "rgbaSha256": "76ceb1ff75efd2b7562dcd4a8825f08db8de22133eb530ffac50db14dd8a11b0"
+  },
+  "sect-master/assets/sentinel.webp": {
+    "width": 1672,
+    "height": 941,
+    "alpha": false,
+    "rgbaSha256": "bb149dcb5085c1329aefd4c740b1f0ec852d9b084a12a73122472518f8d5757f"
+  },
+  "sect-master/assets/tales.webp": {
+    "width": 1774,
+    "height": 887,
+    "alpha": false,
+    "rgbaSha256": "6716ccb2cf16621165c8c605d7cbb0df0c6f20490e4ee37187694a79c318f86a"
+  },
+  "sect-master/assets/trials.webp": {
+    "width": 1672,
+    "height": 941,
+    "alpha": false,
+    "rgbaSha256": "facbd61e87b1b1f84c8a872b4e13b97e7c8bc49e3471df80b9b8889dd196a553"
   },
   "sect-master/assets/world.webp": {
     "width": 1672,

@@ -107,7 +107,9 @@ export function newGame() {
     previous: -1,
     log: [],
     title: '',
-    muted: true,
+    muted: false,
+    volume: 65,
+    music: true,
     reduced: false,
   }
 }
@@ -372,6 +374,9 @@ export function readSave(raw) {
   if (raw.length > 3000000) throw Error()
   const s = JSON.parse(raw)
   const count = (x, max = 1e10) => Number.isSafeInteger(x) && x >= 0 && x <= max
+  // Keep the mute decision in pre-audio saves, including older muted-by-default games.
+  if (s.volume === undefined) s.volume = 65
+  if (s.music === undefined) s.music = true
   const legacy = s.version === 1
   if (
     (!legacy && s.version !== 4) ||
@@ -385,6 +390,9 @@ export function readSave(raw) {
     typeof s.title !== 'string' ||
     s.title.length > 16 ||
     typeof s.muted !== 'boolean' ||
+    typeof s.music !== 'boolean' ||
+    !count(s.volume, 100) ||
+    s.volume === 0 ||
     typeof s.reduced !== 'boolean' ||
     !Number.isInteger(s.previous) ||
     !count(s.previous + 1, choices.length) ||

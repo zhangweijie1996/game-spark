@@ -113,7 +113,11 @@ import { stageDuel } from './combat.js'
 import { animateMountain } from './mountain.js'
 import mountain from '../assets/mountain.webp'
 import portraits from '../assets/disciples.webp'
-import { offerReload } from '../../shared/media.ts'
+import { decodeSound, offerReload } from '../../shared/media.ts'
+import { GameAudio } from './sound.js'
+import mountainMusic from '../assets/lotus-pond.flac'
+import duelMusic from '../assets/dragon-dance.flac'
+import effects from '../assets/sect-sounds.flac'
 
 const key = 'sect-master.v4'
 const sheet = document.querySelector('#sheet'),
@@ -139,7 +143,7 @@ let s = newGame(),
   gearSlot = 'weapon',
   manualKey = 'sword',
   worldMatch = false
-let toastClock, audio, playback
+let toastClock, playback
 const menus = new MenuTrail()
 const guideKey = key + '.hideTutorial'
 let hideTutorial = false,
@@ -266,39 +270,69 @@ function save(message) {
   }
   render()
 }
-function chime(success = false) {
-  if (s.muted || !window.AudioContext) return
-  audio ??= new AudioContext()
-  if (audio.state === 'suspended') audio.resume().catch(() => {})
-  ;(success ? [392, 523.25, 659.25, 784] : [523.25, 783.99]).forEach((pitch, i) => {
-    const o = audio.createOscillator(),
-      g = audio.createGain(),
-      when = audio.currentTime + i * (success ? 0.13 : 0.06)
-    o.frequency.value = pitch
-    g.gain.setValueAtTime(0.001, when)
-    g.gain.exponentialRampToValueAtTime(0.05, when + 0.01)
-    g.gain.exponentialRampToValueAtTime(0.0001, when + (success ? 1 : 0.35))
-    o.connect(g).connect(audio.destination)
-    o.start(when)
-    o.stop(when + 1.1)
-  })
+const clips = { mountain: mountainMusic, duel: duelMusic, effects }
+const Context = window.AudioContext ?? window.webkitAudioContext
+const sound = new GameAudio(
+  Context ? () => new Context() : null,
+  (ctx, id) => decodeSound(ctx, clips[id]),
+  syncAudio
+)
+const cueFor = {
+  manual: 'page',
+  library: 'page',
+  history: 'page',
+  page: 'page',
+  brew: 'glass',
+  gift: 'coins',
+  hire: 'coins',
+  recipe: 'page',
+}
+const impact = (counter) => sound.effect(counter ? 'hit' : 'slash')
+function syncAudio() {
+  const state = s.muted ? 'muted' : sound.status === 'on' && !s.music ? 'effects' : sound.status
+  const retry = state === 'blocked' || state === 'failed'
+  const waiting = state === 'idle' || s.muted || retry
+  const label = retry ? t.listenAgain : waiting ? t.sound : t.mute
+  const badge = hud.querySelector('[data-act="sound"]')
+  if (badge) {
+    badge.title = label
+    badge.setAttribute('aria-label', label)
+    badge.classList.toggle('quiet', waiting)
+    badge.innerHTML =
+      icon(s.muted || retry ? 'mute' : 'sound') + (waiting ? `<b>${retry ? t.listenAgain : t.soundOn}</b>` : '')
+  }
+  const panel = sheet.querySelector('.audio-panel')
+  if (!panel) return
+  panel.querySelector('[role="status"]').textContent = t.audioStatus[state]
+  panel.querySelector('[data-act="sound"]').textContent = s.muted ? t.sound : t.mute
+  panel.querySelector('[data-act="testSound"]').textContent = s.muted
+    ? t.listenOn
+    : retry
+      ? t.listenAgain
+      : t.listen
+  const music = panel.querySelector('[data-act="music"]')
+  music.textContent = s.music ? t.musicOff : t.musicOn
+  music.disabled = s.muted
+  const value = s.muted ? 0 : s.volume
+  panel.querySelector('input').value = value
+  panel.querySelector('output').textContent = value + '%'
+}
+function audioSettings() {
+  return `<div class="audio-panel"><div class="line"><b role="status"></b>${button('testSound', t.listen, 'primary')}</div>
+    <label>${t.volume}<input id="volume" type="range" min="0" max="100" step="1" aria-label="${t.volume}"><output></output></label>
+    <div class="actions">${button('sound', t.sound)}${button('music', t.musicOff)}</div>
+    <small>${t.audioHint}</small></div>`
+}
+function updateAudio(cue) {
+  sound.activate(s, cue, true)
+  save()
+  syncAudio()
 }
 
-function impact(counter) {
-  if (s.muted || !audio) return
-  const when = audio.currentTime
-  const osc = audio.createOscillator()
-  const gain = audio.createGain()
-  osc.type = 'triangle'
-  osc.frequency.setValueAtTime(counter ? 220 : 1320, when)
-  osc.frequency.exponentialRampToValueAtTime(counter ? 48 : 330, when + 0.13)
-  gain.gain.setValueAtTime(0.001, when)
-  gain.gain.exponentialRampToValueAtTime(counter ? 0.115 : 0.06, when + 0.009)
-  gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.31)
-  osc.connect(gain).connect(audio.destination)
-  osc.start(when)
-  osc.stop(when + 0.32)
-}
+document.addEventListener('visibilitychange', () => sound.visibility(document.hidden, s))
+window.addEventListener('pagehide', () => sound.visibility(true, s))
+window.addEventListener('pageshow', () => sound.visibility(document.hidden, s))
+
 function render() {
   if (!s.roster.some((d) => d.id === selected)) selected = s.roster[0].id
   const power = partyPower(s, s.party),
@@ -326,15 +360,8 @@ function render() {
       <button class="resources" data-act="stats" aria-label="${t.info}">${resources.map((k) => `<span>${icon(k)}<span>${item[k]}</span><b>${v.shortAmount(s[k])}</b></span>`).join('')}</button>
       <aside>
         <button class="circle handbook" data-act="help" aria-label="${guide.heading}">${icon('help')}<b>${guide.label}</b></button>
-        ${[
-          ['sound', s.muted ? 'mute' : 'sound'],
-          ['settings', 'settings'],
-        ]
-          .map(
-            ([act, ic]) =>
-              `<button class="circle" data-act="${act}" aria-label="${act === 'sound' ? (s.muted ? t.sound : t.mute) : t[act]}">${icon(ic)}</button>`
-          )
-          .join('')}</aside>
+        <button class="circle sound-switch" data-act="sound"></button>
+        <button class="circle" data-act="settings" aria-label="${t.settings}">${icon('settings')}</button></aside>
     </header>
     <button class="quest" data-act="journey">
       <small>${icon('star')}${t.progress} <i>${s.stage}/10</i></small>
@@ -368,6 +395,7 @@ function render() {
     }
     <div class="swipe">‹　${t.pan}　›</div>
     ${storageError || unreadable ? button('settings', unreadable ? t.invalid : t.storage, 'storage') : ''}`
+  syncAudio()
   if (tutoring) {
     const aim =
       lesson.route === 'journey'
@@ -421,6 +449,8 @@ function show(route, keepScroll = false, restored) {
     draft: sheet.querySelector('#query, #sectName')?.value,
   }
   screen = route
+  sound.scene(route)
+  if (route === 'result' && result.won && !restored) sound.effect(result.gather ? 'coins' : 'bell')
   sheet.dataset.view = route
   const d = s.roster.find((p) => p.id === selected) ?? s.roster[0]
   const id = d.id,
@@ -810,7 +840,8 @@ function show(route, keepScroll = false, restored) {
     ${button('close', t.done, 'primary')}`
   } else if (route === 'settings') {
     content = `<div class="line"><label for="sectName">${t.yourName}</label><input id="sectName" value="${title()}" maxlength="6">${button('rename', t.rename)}</div>
-     <div class="actions">${button('sound', s.muted ? t.sound : t.mute)}${button('motion', s.reduced ? t.normal : t.quiet)}${button('help', t.help)}</div>
+     ${audioSettings()}
+     <div class="actions">${button('motion', s.reduced ? t.normal : t.quiet)}${button('help', t.help)}</div>
      <hr><h3>${t.save}</h3><p>${storageError ? t.storage : unreadable ? t.invalid : t.saved}</p><div class="actions">${button('export', t.json, 'primary')}${button('import', t.load)}${button('reset', t.reset, 'danger')}</div>`
   } else if (route === 'inherit') {
     symbol = 'crest'
@@ -867,6 +898,7 @@ function show(route, keepScroll = false, restored) {
     ${instruction}
     <section class="body ${motion}">${content}</section>
     <footer>${resources.map((k) => `<span class="cost">${icon(k)}${v.shortAmount(s[k])}</span>`).join('')}</footer></div>`
+  if (route === 'settings') syncAudio()
   if (!sheet.open) sheet.showModal()
   const duel = sheet.querySelector('.duel')
   if (duel) {
@@ -874,7 +906,6 @@ function show(route, keepScroll = false, restored) {
       route === 'battle'
         ? () => {
             if (sheet.open && screen === 'battle') {
-              if (result.won) chime(true)
               show('result')
             }
           }
@@ -927,7 +958,20 @@ sheet.addEventListener('submit', (event) => {
   page = 0
   show('roster')
 })
+sheet.addEventListener('input', (event) => {
+  if (event.target.id !== 'volume') return
+  const value = Number(event.target.value)
+  s.muted = value === 0
+  if (value) s.volume = value
+  sound.activate(s)
+  syncAudio()
+})
 sheet.addEventListener('change', (event) => {
+  if (event.target.id === 'volume') {
+    save()
+    sound.effect('glass')
+    return
+  }
   const target = event.target
   if (target.id !== 'filter' && target.id !== 'sort') return
   if (target.id === 'filter') filter = target.value
@@ -938,12 +982,17 @@ sheet.addEventListener('change', (event) => {
 })
 document.addEventListener('click', (event) => {
   const control = event.target.closest('[data-act]')
-  if (!control || control.disabled) return
+  if (!control) {
+    if (event.isTrusted && !s.muted && !sound.running) sound.activate(s, 'tap')
+    return
+  }
+  if (control.disabled) return
   const [act, arg] = control.dataset.act.split(':')
   const n = Number(arg),
     d = s.roster.find((m) => m.id === selected),
     name = nameOf(selected)
-  if (act !== 'sound') chime()
+  if (!s.muted && !['sound', 'testSound', 'music', 'replace'].includes(act))
+    sound.activate(s, cueFor[act] ?? 'tap')
   switch (act) {
     case 'guideOff':
     case 'guideOn':
@@ -1063,7 +1112,7 @@ document.addEventListener('click', (event) => {
       goBack()
       sheet.querySelector('.body').scrollTop = 0
       sheet.querySelector('.studio').classList.add('forged')
-      chime(true)
+      sound.effect('forge')
       toast(notice)
       break
     }
@@ -1103,7 +1152,7 @@ document.addEventListener('click', (event) => {
       save(notice)
       goBack()
       sheet.querySelector('.studio').classList.add('forged')
-      chime(true)
+      sound.effect('bell')
       toast(notice)
       break
     }
@@ -1142,7 +1191,7 @@ document.addEventListener('click', (event) => {
       if (ascend(s, d)) {
         recap = null
         menus.refresh(s.roster)
-        chime(true)
+        sound.effect('bell')
         feedback(v.ascended(name), 'legacy')
       }
       break
@@ -1170,7 +1219,7 @@ document.addEventListener('click', (event) => {
       break
     case 'secret':
       if (secret(s, arg)) {
-        chime(true)
+        sound.effect('bell')
         feedback(arg === 'open' ? v.secretTitle : v[arg])
       }
       break
@@ -1199,10 +1248,16 @@ document.addEventListener('click', (event) => {
       sheet.close()
       break
     case 'sound':
-      s.muted = !s.muted
-      chime(true)
-      save()
-      if (sheet.open) show(screen)
+      s.muted = !s.muted && (sheet.open || !['idle', 'failed', 'blocked'].includes(sound.status))
+      updateAudio(s.muted ? null : 'bell')
+      break
+    case 'testSound':
+      s.muted = false
+      updateAudio('bell')
+      break
+    case 'music':
+      s.music = !s.music
+      updateAudio('tap')
       break
     case 'motion':
       s.reduced = !s.reduced
@@ -1277,7 +1332,7 @@ document.addEventListener('click', (event) => {
         feedback(t.fail(name))
         break
       }
-      chime(true)
+      sound.effect('bell')
       save(t.rise(name, realm(d)))
       show('person')
       const power = strength(d)
@@ -1340,7 +1395,8 @@ document.addEventListener('click', (event) => {
       picker.click()
       break
     case 'replace':
-      s = arg === 'load' ? imported : newGame()
+      s = arg === 'load' ? imported : { ...newGame(), muted: s.muted, music: s.music, volume: s.volume }
+      sound.activate(s, 'glass')
       unreadable = false
       selected = s.roster[0].id
       recap = null
@@ -1383,6 +1439,7 @@ sheet.addEventListener('close', () => {
   playback?.stop()
   playback = undefined
   screen = ''
+  sound.scene(screen)
   document.body.append(notice)
 })
 function centerMap() {
@@ -1396,7 +1453,7 @@ animateMountain(
   () => s,
   (id) => {
     selected = id
-    chime()
+    if (!s.muted) sound.activate(s, 'tap')
     show('person')
   }
 )

@@ -977,6 +977,12 @@
     "alpha": false,
     "rgbaSha256": "dd269b9b291ff6db291cee9f8298439e45a87b043b95ff60f023570f9b71c88e"
   },
+  "sect-master/assets/artifacts.webp": {
+    "width": 1086,
+    "height": 1448,
+    "alpha": false,
+    "rgbaSha256": "9196acf32efcdfa42df7de42f11ef2aa12f34669487cbf436281561b8cfad6a9"
+  },
   "sect-master/assets/crane.webp": {
     "width": 1254,
     "height": 1254,

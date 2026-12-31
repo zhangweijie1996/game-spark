@@ -1,11 +1,12 @@
 # 游戏源码与交付
 
-五款游戏各自拥有玩法、文案、存档和依赖。修改一款游戏时只需安装它的依赖。公共代码负责把同一批资源交给浏览器和离线文件。
+六款游戏各自拥有玩法、文案、存档和依赖。修改一款游戏时只需安装它的依赖。公共代码负责把同一批资源交给浏览器和离线文件。
 
 ## 从哪里改
 
 | 游戏 | 入口 | 常改模块 |
 | --- | --- | --- |
+| 掌门请留步 | [主界面](../sect-master/src/main.js) | [门派模拟](../sect-master/src/game.js)、[山门动画](../sect-master/src/mountain.js) |
 | 喵喵幸存者 | [主循环](../meow-survivors/src/main.js) | [页面与动作](../meow-survivors/src/app/actions.js)、[战斗](../meow-survivors/src/run.js)、[扩展包登记](../meow-survivors/src/expansions.js) |
 | 尸潮突围 | [主循环](../dead-rush/src/main.js) | [波次](../dead-rush/src/game.js)、[角色技能](../dead-rush/src/operator.js)、[齐射](../dead-rush/src/volley.js)、[碰撞](../dead-rush/src/projectiles.js)、[伤害](../dead-rush/src/damage.js) |
 | 喵堡齐射 | [主循环](../sky-salvo/src/main.js) | [弹窗导航](../sky-salvo/src/dialogs.js)、[港口](../sky-salvo/src/dialogs/harbor.js)、[发射与飞行](../sky-salvo/src/flight.js)、[地形](../sky-salvo/src/terrain.js) |

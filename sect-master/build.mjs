@@ -8,5 +8,9 @@ await buildGame({
   styles: ['style', 'era'],
   page,
   escapeHTML,
-  texture: (file) => sharp(file).webp({ quality: 94, effort: 6 }).toBuffer(),
+  texture: (file) => {
+    const image = sharp(file)
+    if (file.endsWith('crane.webp')) image.resize({ width: 320, withoutEnlargement: true })
+    return image.webp({ quality: 94, effort: 6 }).toBuffer()
+  },
 })

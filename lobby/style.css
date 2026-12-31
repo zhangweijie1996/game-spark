@@ -89,6 +89,8 @@ h1::after {
 .meow { --accent: #ffb66b; --base: #241832; background: var(--base) }
 .meow .art { bottom: 22%; background: url(meow-survivors.webp) center top / cover no-repeat }
 .riot { --accent: #61e1b8; --base: #10252a; background: var(--base) }
+.sect { --accent: #f7dc99; --base: #102f2f; background: var(--base) }
+.sect .art { bottom: 20%; background: url(sect-master.webp) center / cover no-repeat; mask-image: linear-gradient(black 64%,transparent) }
 .riot .art { bottom: 23%; background: url(recess-riot.webp) 44% top / cover no-repeat; mask-image: linear-gradient(black 64%,transparent) }
 .game::before {
   content: "";
@@ -249,7 +251,12 @@ video { display: block; width: 100%; max-height: calc(92svh - 62px); aspect-rati
   .meow .art { bottom: 0; background-position: center 32% }
 }
 @media (min-width:741px) {
-  .riot { grid-column: 1 / -1; min-height: clamp(272px,22vw,338px) }
+  .sect,.riot { grid-column: span 2; min-height: clamp(272px,22vw,338px) }
+  .sect .art { left: 23%; bottom: 0; mask-image: linear-gradient(90deg,transparent,black 49%) }
+  .sect::before { background: linear-gradient(90deg,var(--base) 20%,transparent 90%) }
+  .sect .mode { left: auto; right: var(--space) }
+  .sect .details { max-width: 360px; padding: clamp(24px,3vw,44px) }
+  .sect .details p { min-height: 0 }
   .riot .art { left: 36%; bottom: 0; background-position: center 26%; mask-image: linear-gradient(90deg,transparent,black 28%) }
   .riot::before { background: linear-gradient(90deg,var(--base) 25%, transparent 56%) }
   .riot .mode { left: auto; right: var(--space) }

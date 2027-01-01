@@ -18,12 +18,30 @@ import {
 } from '../src/game.js'
 import { identity, estateKeys, canAscend, ageOf, lifespan } from '../src/lineage.js'
 import { materials, emptyStock, rootOf, affinityOf, affinities, dutyOf } from '../src/roots.js'
-import { haul, richSite, dispatch, recall, repeatCrew, outingPlan } from '../src/outings.js'
+import { haul, richSite, dispatch, recall, changeDuration, repeatCrew, outingPlan } from '../src/outings.js'
 import { gearOrder, forms, formOf, formEffect, smith, choosePiece, recipes } from '../src/artifice.js'
 import { defence, construction, battle } from '../src/jianghu.js'
-import { rosterOptions, rosterResults, rosterSheet, mountainDuties } from '../src/roster.js'
+import {
+  rosterOptions,
+  rosterResults,
+  rosterSheet,
+  mountainDuties,
+  directoryContent,
+  directoryPage,
+} from '../src/roster.js'
 import { mapEstates, estateSheet, workshopList } from '../src/estates.js'
-import { candidates, journeySheet, travelOptions, stockRow, tripRecap, rootPanel } from '../src/journeys.js'
+import {
+  candidates,
+  crewMatches,
+  journeySheet,
+  travelOptions,
+  stockRow,
+  tripRecap,
+  rootPanel,
+  tripNotice,
+  tripLink,
+  retreatNotice,
+} from '../src/journeys.js'
 import { foundry, smithSheet } from '../src/studio.js'
 import { firstTrialLesson } from '../src/tutorial.js'
 import { journeyText as x, v4 as v, studio as u, item, tier } from '../src/copy.js'
@@ -438,4 +456,248 @@ test('a thousand disciples can be paged, searched and filtered; preview, shipmen
   for (const k of materials) assert.equal(saved[k], plan.stock[k])
   assert.deepEqual(saved, reload(saved))
   assert.equal(repeatCrew(saved), 1000)
+})
+
+test('a standing order survives saves, pays only at month-end, and keeps the home job paused', () => {
+  let s = newGame()
+  const defenceAtHome = defence(s, 0)
+  assert.equal(dispatch(s, s.roster[2], 'ember', true), true)
+  assert.equal(dispatch(s, s.roster[2], 'ember', true), false)
+  assert.equal(s.ember, 0)
+  for (const expected of [3, 4, 3, 3, 3, 3, 4]) {
+    const before = s.ember
+    s = reload(s)
+    const d = s.roster[2]
+    assert.equal(d.job, 'patrol')
+    assert.equal(dutyOf(d), 'outing')
+    assert.equal(monthly(s).fame, 0)
+    assert.equal(defence(s, 0), defenceAtHome - 45)
+    assert.equal(outingPlan(s).stock.ember, expected)
+    const report = nextMonth(s)
+    assert.equal(report.continuing, 1)
+    assert.equal(report.travelers.length, 1)
+    assert.equal(report.yieldAll.ember, expected)
+    assert.equal(d.trip, 'ember')
+    assert.equal(d.monthlyTrip, true)
+    assert.equal(d.lastSite, undefined)
+    assert.equal(repeatCrew(s, true), 0)
+    if (s.pending !== null) {
+      const pending = reload(s)
+      assert.equal(nextMonth(pending), undefined)
+      assert.equal(retreat(pending, 12), undefined)
+      assert.deepEqual(pending, s)
+      assert.ok(resolveEvent(s, 1))
+    }
+    assert.equal(s.ember, before + expected)
+  }
+  const total = s.ember
+  assert.ok(recall(s, s.roster[2]))
+  assert.equal(defence(s, 0), defenceAtHome)
+  assert.equal(s.roster[2].monthlyTrip, undefined)
+  assert.equal(repeatCrew(s), 0)
+  assert.equal(pass(s).travelers.length, 0)
+  assert.equal(s.ember, total)
+})
+
+test('switching from temporary to standing and back changes neither route nor this month’s payout', () => {
+  const s = newGame()
+  const [a, b] = s.roster
+  assert.ok(dispatch(s, a, 'ore'))
+  assert.equal(firstTrialLesson(s).months, 2)
+  assert.equal(changeDuration(s, [a, a, b, { ...a }], true), 1)
+  assert.equal(changeDuration(s, [a], true), 0)
+  assert.equal(b.trip, undefined)
+  assert.equal(firstTrialLesson(s).months, 4)
+  assert.equal(pass(s).yieldAll.ore, 4)
+  assert.equal(firstTrialLesson(s).months, 3)
+  assert.ok(dispatch(s, a, 'timber'))
+  assert.equal(a.monthlyTrip, true)
+  assert.equal(outingPlan(s).stock.ore, 0)
+  assert.equal(changeDuration(s, [a], false), 1)
+  assert.equal(dutyOf(a), 'outing')
+  assert.equal(firstTrialLesson(s).months, 2)
+  const receipt = pass(s)
+  assert.equal(receipt.continuing, 0)
+  assert.equal(receipt.yieldAll.timber, 2)
+  assert.equal(a.job, 'train')
+  assert.equal(dutyOf(a), 'train')
+  assert.equal(a.lastSite, 'timber')
+  assert.equal(a.monthlyTrip, undefined)
+  assert.equal(pass(s).travelers.length, 0)
+})
+
+test('last month’s single trips can be repeated once or kept without overwriting ongoing work', () => {
+  const s = newGame()
+  const [a, b, c] = s.roster
+  assert.ok(dispatch(s, a, 'ore', true))
+  assert.ok(dispatch(s, b, 'timber'))
+  assert.ok(dispatch(s, c, 'ember'))
+  pass(s)
+  assert.ok(journeySheet(s, travelOptions(s)).content.includes(x.keepCrew))
+  assert.deepEqual(
+    outingPlan(s, true).travelers.map((t) => t.id),
+    [b.id, c.id]
+  )
+  assert.equal(repeatCrew(s), 2)
+  assert.equal(repeatCrew(s, true), 0)
+  assert.equal(a.trip, 'ore')
+  assert.equal(a.monthlyTrip, true)
+  pass(s)
+  assert.equal(repeatCrew(s, true), 2)
+  assert.equal(repeatCrew(s, true), 0)
+  assert.deepEqual(
+    s.roster.map((d) => d.trip),
+    ['ore', 'timber', 'ember']
+  )
+  assert.ok(s.roster.every((d) => d.monthlyTrip && !d.lastSite))
+  assert.equal(pass(s).continuing, 3)
+  assert.ok(recall(s, b))
+  assert.equal(repeatCrew(s), 0)
+  assert.deepEqual(reload(s), s)
+})
+
+test('recurring deliveries in a retreat equal monthly play and report a single total per worker', () => {
+  for (const months of [12, 60]) {
+    const s = rich()
+    for (const f of s.factions) f.trust = 0
+    for (const [i, k] of materials.entries()) assert.ok(dispatch(s, s.roster[i], k, true))
+    assert.ok(dispatch(s, s.roster[5], 'ore'))
+    make(s, s.roster[1], 'elm')
+    s.secret = 2
+    const opening = Object.fromEntries(materials.map((k) => [k, s[k]]))
+    const manual = structuredClone(s)
+    const receipts = new Map()
+    for (let month = 0; month < months; month++) {
+      const r = pass(manual)
+      for (const t of r.travelers) receipts.set(t.id, (receipts.get(t.id) ?? 0) + t.total)
+    }
+    const report = retreat(s, months)
+    assert.equal(report.elapsed, months)
+    assert.equal(report.continuing, 5)
+    assert.equal(report.travelers.length, 6)
+    assert.deepEqual(new Map(report.travelers.map((t) => [t.id, t.total])), receipts)
+    for (const k of materials) {
+      assert.equal(s[k], manual[k])
+      assert.equal(report.stock[k], s[k] - opening[k])
+    }
+    assert.equal(outingPlan(s, true).travelers.length, 0)
+    assert.ok(tripRecap(report).includes(item.ore + ' +' + report.stock.ore))
+    assert.ok(tripRecap(report).includes(x.backHome(6, 5)))
+  }
+})
+
+test('interrupted retreats report actual shipments, and an aged-out disciple has no successor assignment', () => {
+  const s = newGame()
+  s.month = 10
+  assert.ok(dispatch(s, s.roster[0], 'ore', true))
+  const short = retreat(s, 60)
+  assert.equal(short.elapsed, 1)
+  assert.equal(short.continuing, 1)
+  assert.equal(short.stock.ore, 4)
+  assert.equal(retreat(s, 12), undefined)
+  assert.equal(s.ore, 4)
+  const t = newGame(),
+    old = t.roster[0]
+  for (const f of t.factions) f.trust = 0
+  t.month = (lifespan(old) - ageOf(t, old)) * 12 - 2
+  t.founderUntil = 1000
+  t.roster[1].since = t.roster[2].since = t.month
+  assert.ok(dispatch(t, old, 'ember', true))
+  const result = retreat(t, 12)
+  assert.equal(result.elapsed, 2)
+  assert.equal(result.travelers.length, 1)
+  assert.equal(result.stock.ember, t.ember)
+  assert.equal(result.continuing, 0)
+  assert.ok(!t.roster.includes(old))
+  assert.equal(pass(t).travelers.length, 0)
+  assert.deepEqual(reload(t), t)
+})
+
+test('a change of gear updates the next recurring shipment, not previously collected stock', () => {
+  const s = rich(),
+    d = s.roster[1]
+  assert.ok(dispatch(s, d, 'timber', true))
+  assert.equal(pass(s).yieldAll.timber, 3)
+  const before = s.timber
+  make(s, d, 'elm')
+  assert.equal(s.timber, before - 2)
+  assert.equal(pass(s).yieldAll.timber, 5)
+  assert.equal(pass(s).yieldAll.timber, 6)
+  assert.equal(d.trip, 'timber')
+})
+
+test('old trips stay single by default; orphaned or malformed recurring flags are rejected', () => {
+  const s = newGame()
+  s.roster[0].trip = 'ore'
+  const old = reload(s)
+  assert.equal(pass(old).continuing, 0)
+  assert.equal(pass(old).travelers.length, 0)
+  assert.equal(dispatch(s, s.roster[1], 'timber', 'yes'), false)
+  assert.equal(changeDuration(s, s.roster, 'yes'), 0)
+  for (const bad of [null, 0, 1, 'true', {}, []]) {
+    const altered = structuredClone(s)
+    altered.roster[0].monthlyTrip = bad
+    assert.throws(() => reload(altered))
+  }
+  s.roster[1].monthlyTrip = true
+  assert.throws(() => reload(s))
+  delete s.roster[1].monthlyTrip
+  s.month = 1
+  s.roster[0].monthlyTrip = true
+  s.roster[0].lastSite = 'timber'
+  assert.throws(() => reload(s))
+})
+
+test('the same assignment appears on the profile, directory, roster, dispatch and retreat views', () => {
+  const s = newGame(),
+    d = s.roster[2]
+  const view = travelOptions(s, 'ember')
+  const before = journeySheet(s, view).content
+  assert.ok(before.includes(x.dispatchMonthly) && before.includes(x.dispatch))
+  assert.ok(dispatch(s, d, 'ember', true))
+  const job = journeySheet(s, view).content
+  assert.ok(job.includes(x.totalMonthly(1)) && job.includes(x.finishMonth))
+  assert.ok(tripNotice(s, d).includes(x.finishMonth))
+  assert.ok(tripNotice(s, d).includes(x.recall))
+  assert.ok(tripLink(s).includes(x.forecast(1, item.ore, 1)))
+  assert.ok(retreatNotice(s).includes(x.retreatHint(1, 0)))
+  assert.ok(directoryContent(directoryPage(s.roster, 0)).includes(x.toSite(item.ember, true)))
+  assert.ok(rosterSheet(s, d.id, rosterOptions('', 'outing')).content.includes(x.current(item.ember, 3, true)))
+  const redirected = journeySheet(s, { ...view, material: 'ore' }).content
+  assert.ok(redirected.includes(x.redirect(item.ore)))
+  assert.ok(redirected.includes(x.currentRoute(item.ember, 3)))
+  assert.ok(redirected.includes(x.redirectYield(haul(s, d, 'ore').total)))
+  assert.equal(d.trip, 'ember')
+})
+
+test('bulk duration changes follow search across every page, not just the eight visible disciples', () => {
+  const s = newGame()
+  s.level.hall = 10
+  s.jade = 2000000
+  for (let i = 0; i < 10; i++) intake(s, 100)
+  for (const f of s.factions) f.trust = 0
+  for (const [i, d] of s.roster.entries()) assert.ok(dispatch(s, d, materials[i % 5]))
+  const view = { ...travelOptions(s), away: true, page: 7 }
+  const before = outingPlan(s).stock
+  assert.equal(candidates(s, view).rows.length, 8)
+  assert.ok(journeySheet(s, { ...view, batch: 'monthly' }).content.includes(x.confirmMonthly(1000)))
+  assert.equal(changeDuration(s, crewMatches(s, view), true), 1000)
+  assert.deepEqual(outingPlan(s).stock, before)
+  const monthly = { ...view, monthlyOnly: true }
+  const subset = crewMatches(s, { ...monthly, query: identity(2).profile[0] })
+  assert.ok(subset.length >= 1 && subset.length < 1000)
+  assert.equal(changeDuration(s, subset, false), subset.length)
+  assert.equal(crewMatches(s, monthly).length, 1000 - subset.length)
+  assert.equal(changeDuration(s, subset, true), subset.length)
+  const full = reload(s)
+  const report = retreat(full, 60)
+  assert.equal(report.elapsed, 60)
+  assert.equal(report.continuing, 1000)
+  assert.equal(report.travelers.length, 1000)
+  assert.equal(
+    report.travelers.reduce((n, t) => n + t.total, 0),
+    materials.reduce((n, k) => n + full[k], 0)
+  )
+  assert.ok(JSON.stringify(full).length < 3000000)
+  assert.deepEqual(reload(full), full)
 })

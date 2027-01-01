@@ -183,7 +183,9 @@ let s = newGame(),
 let toastClock, playback
 const menus = new MenuTrail()
 const guideKey = key + '.hideTutorial'
-let hideTutorial = false,
+const plotsKey = key + '.hidePlots'
+let hidePlots = false,
+  hideTutorial = false,
   lesson
 try {
   const raw = localStorage.getItem(key) ?? localStorage.getItem('sect-master.v1')
@@ -195,6 +197,7 @@ try {
     }
   }
   hideTutorial = localStorage.getItem(guideKey) === '1'
+  hidePlots = localStorage.getItem(plotsKey) === '1'
 } catch {
   storageError = true
 }
@@ -373,7 +376,7 @@ function render() {
           (k === 'furnace' && s.pill === 0 && s.herb >= brewCost(s))
         return `<button data-act="${k}" class="marker ${dot ? 'dot' : ''}" style="left:${x}%;top:${y}%" aria-label="${names[k]} ${tier(s.level[k])}"><span>${names[k]}</span><small>${s.level[k]}</small></button>`
       })
-      .join('') + mapEstates(s, newEstate)
+      .join('') + mapEstates(s, newEstate, hidePlots)
 
   lesson = firstTrialLesson(s)
   const tutoring = lesson && !hideTutorial && !unreadable
@@ -424,6 +427,7 @@ function render() {
     ${storageError || unreadable ? button('settings', unreadable ? t.invalid : t.storage, 'storage') : ''}`
   syncAudio()
   renderDirectory()
+  fitMapToGuide()
 }
 
 function renderDirectory() {
@@ -670,7 +674,7 @@ function show(route, keepScroll = false, restored) {
   } else if (route === 'estateView') {
     symbol = 'build'
     heading = v.estate[activeEstate][0]
-    content = (activeEstate === 'forge' ? members(id) : '') + estateSheet(s, d, activeEstate)
+    content = (activeEstate === 'forge' && s.estates.forge ? members(id) : '') + estateSheet(s, d, activeEstate)
   } else if (route === 'smithOrder') {
     content = smithSheet(s, d, smithChoice)
   } else if (route === 'manual') {
@@ -745,7 +749,7 @@ function show(route, keepScroll = false, restored) {
   } else if (route === 'workshop') {
     content =
       forgeLink(d) +
-      workshopList(s) +
+      workshopList(s, hidePlots) +
       petOptions(s) +
       tripLink(s) +
       `<div class="actions">${button('world', v.atlas)}${button('roster', t.status)}</div>`
@@ -1405,8 +1409,19 @@ document.addEventListener('click', (event) => {
     case 'pet':
       if (trainPet(s)) feedback(v.pet(s.beast))
       break
+    case 'togglePlots': {
+      hidePlots = !hidePlots
+      try {
+        localStorage.setItem(plotsKey, hidePlots ? '1' : '0')
+      } catch {
+        // The current map still respects this preference without storage.
+      }
+      render()
+      show('workshop', false, sheetPosition(control))
+      break
+    }
     case 'estateView':
-      if (estateKeys.includes(arg) && s.estates[arg]) {
+      if (estateKeys.includes(arg)) {
         activeEstate = arg
         show('estateView')
       }
@@ -1419,6 +1434,7 @@ document.addEventListener('click', (event) => {
       break
     }
     case 'estate':
+      if (!s.estates[arg] && (screen !== 'estateView' || activeEstate !== arg)) break
       if (construction(s, arg)) {
         newEstate = arg
         const first = s.estates[arg] === 1
@@ -1734,12 +1750,30 @@ function focusEstate(pin) {
       { duration: 980, iterations: 2 }
     )
 }
+// A lesson can be several lines tall. Keep the bottom row of sites above it,
+// including when a later lesson adds a shortcut or the device changes orientation.
+function fitMapToGuide() {
+  const card = hud.querySelector('.coach')?.getBoundingClientRect()
+  let inset = 0
+  if (card && view.clientHeight > 520) {
+    const top = pan.offsetTop
+    const lowest = Math.max(...Object.values(markers).map(([, y]) => y)) / 100
+    const height = (card.top - top - 24) / lowest
+    inset = Math.max(0, Math.ceil(view.clientHeight - top - height))
+  }
+  pan.style.bottom = inset + 'px'
+  view.classList.toggle('guide-space', inset > 0)
+}
+
 function centerMap() {
   pan.scrollLeft = (pan.scrollWidth - pan.clientWidth) / 2
 }
 render()
 centerMap()
-window.addEventListener('resize', centerMap)
+window.addEventListener('resize', () => {
+  fitMapToGuide()
+  centerMap()
+})
 animateMountain(
   document.querySelector('#life'),
   () => mountainView,

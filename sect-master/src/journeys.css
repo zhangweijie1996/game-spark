@@ -48,7 +48,7 @@
     0 2px 7px #17433b70,
     inset 0 0 0 1px #9fcfb7;
   white-space: nowrap;
-  pointer-events: none;
+  pointer-events: auto;
 }
 .estate-plaque small {
   width: 1.42em;
@@ -57,6 +57,52 @@
   color: white;
   background: #297969;
   border-radius: 50%;
+}
+.estate-pin.planned {
+  width: clamp(50px, min(8.5%, 13.2dvh), 154px);
+}
+.estate-pin.planned:before {
+  content: '';
+  position: absolute;
+  inset: 2% 3% 6%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, #fffcebe8 15%, #fffef8a8 64%, #effee300 72%);
+  box-shadow: 0 0 15px #fff8c4a3;
+}
+.planned .estate-art {
+  filter: saturate(0.65) drop-shadow(0 2px 1px #fffbddca);
+  opacity: 0.84;
+  transition:
+    opacity 0.2s,
+    translate 0.2s;
+}
+.planned:hover .estate-art,
+.planned:focus-visible .estate-art {
+  opacity: 1;
+  filter: none;
+}
+.planned .estate-plaque {
+  border: 1px dashed #bc8c41;
+  background: linear-gradient(#fffef7, #fff1d0);
+  box-shadow: 0 2px 6px #56341455;
+  color: #744516;
+}
+.planned .estate-plaque small {
+  background: #a46823;
+  display: grid;
+  place-items: center;
+  font-family: system-ui, sans-serif;
+  font-size: 0.87em;
+  line-height: 1;
+  height: 1.42em;
+}
+.body .plot-toggle {
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 14px;
+}
+.body .plot-fee {
+  margin: 18px 0;
 }
 body:not(.still) .new-estate .estate-art {
   animation: raise-estate 0.65s ease-out;
@@ -471,6 +517,9 @@ body:not(.still) .new-estate .estate-art {
   }
 }
 @media (max-height: 400px) {
+  .estate-pin.planned {
+    width: 44px;
+  }
   .estate-pin {
     width: 58px;
   }
@@ -501,4 +550,128 @@ body:not(.still) .new-estate .estate-art {
 }
 .repeat-crew button {
   flex: none;
+}
+
+/* Put lessons beside the main controls on wide screens, and directly above them
+   on phones. Keep the six work sites and their plaques clear of the lesson. */
+.tutoring .message {
+  display: none;
+}
+.guide-space #pan {
+  mask-image: linear-gradient(black 88%, transparent);
+}
+@media (min-height: 521px) {
+  .tutoring .coach,
+  .tutoring .coach:has(.go-guide) {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(95px + env(safe-area-inset-bottom));
+    width: min(380px, 94vw);
+    padding: 6px 12px;
+  }
+}
+@media (min-height: 521px) and (min-width: 731px) and (min-aspect-ratio: 4/5) {
+  .tutoring .coach,
+  .tutoring .coach:has(.go-guide) {
+    bottom: calc(109px + env(safe-area-inset-bottom));
+  }
+}
+@media (min-height: 521px) and (min-width: 930px) and (min-aspect-ratio: 1/1) {
+  .tutoring .coach,
+  .tutoring .coach:has(.go-guide) {
+    left: clamp(16px, 2.2vw, 46px);
+    bottom: clamp(12px, 2.2vh, 36px);
+    transform: none;
+    width: min(418px, calc(50vw - max(265px, 21vw)));
+  }
+}
+@media (min-width: 930px) and (max-width: 1150px) and (min-height: 521px),
+  (min-width: 731px) and (min-height: 521px) and (max-height: 670px) {
+  .tutoring .coach .guide-crane {
+    display: none;
+  }
+  .tutoring .coach p {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .tutoring .coach .go-guide {
+    font-size: 13px;
+    padding: 4px 8px;
+  }
+}
+@media (max-width: 730px) and (min-height: 521px), (max-aspect-ratio: 4/5) and (min-height: 521px) {
+  .orders {
+    left: 50%;
+    transform: translateX(-50%);
+    top: calc(118px + env(safe-area-inset-top));
+    flex-direction: row;
+    gap: 4px;
+  }
+  .orders button {
+    font-size: 12px;
+    padding: 6px 7px;
+    letter-spacing: 0.4px;
+  }
+}
+@media (max-width: 400px) and (min-height: 521px) {
+  .orders .ico {
+    display: none;
+  }
+  .orders button {
+    padding: 6px 5px;
+  }
+}
+@media (max-height: 520px) {
+  .tutoring .coach {
+    left: 5px;
+    width: clamp(136px, 20vw, 228px);
+    padding: 4px 5px;
+  }
+  .tutoring .lesson-title .skip-guide {
+    padding-left: 0;
+  }
+  .tutoring .lesson-title button:first-child {
+    letter-spacing: -0.3px;
+  }
+}
+
+/* The translucent brush strokes must never steal a tap from a nearby control. */
+.brand:before,
+.quest:before,
+.message:before {
+  pointer-events: none;
+}
+@media (max-width: 730px) and (min-height: 521px) and (max-height: 630px), (max-height: 360px) {
+  .quest small {
+    display: none;
+  }
+  .quest {
+    min-width: 95px;
+    gap: 0;
+    padding-block: 2px;
+  }
+}
+@media (max-width: 730px) and (min-height: 521px) and (max-height: 630px) {
+  .quest {
+    top: 111px;
+  }
+}
+@media (max-width: 350px) and (min-height: 521px) {
+  .orders {
+    left: 52%;
+  }
+}
+@media (max-height: 520px) {
+  .marker[data-act='garden'] {
+    min-width: 71px;
+    translate: clamp(0px, calc(65px - 6vw), 35px) 0;
+  }
+}
+@media (max-height: 360px) {
+  .marker[data-act='gate'] {
+    translate: 0 -9px;
+  }
+  .marker[data-act='garden'] {
+    margin-top: -7px;
+  }
 }

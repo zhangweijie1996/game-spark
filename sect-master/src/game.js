@@ -11,7 +11,7 @@ import {
   trace,
   nameOf,
 } from './lineage.js'
-import { dutyOf, materials } from './roots.js'
+import { dutyOf, materials, emptyStock } from './roots.js'
 import { outingPlan, validateStock, homecoming } from './outings.js'
 import { gearBonus, raiseGear, tierPower, validateGear } from './artifice.js'
 import { skills, bookBonus, resonance, trialBook, worldBook, validateManuals } from './manuals.js'
@@ -237,7 +237,7 @@ export function nextMonth(s, random = Math.random) {
   if (poor) lines.push(v.unpaid)
   lines.push(...raid(s, partyPower(s, s.party, null)))
   // Outings still occupy this month's work and patrol until the gates close.
-  homecoming(s)
+  const continuing = homecoming(s)
   const promoted = s.edict ? performBreakthroughs(s, s.roster, true).steps.length : 0
   const ready = s.roster.filter(canAdvance).map((d) => d.id)
   for (const line of lines) s.log.unshift(date(s.month) + '    ' + line)
@@ -247,7 +247,7 @@ export function nextMonth(s, random = Math.random) {
     s.pending = (s.previous + 1 + roll) % choices.length
     s.previous = s.pending
   }
-  return { yieldAll, ready, training, lines, promoted, travelers }
+  return { yieldAll, ready, training, lines, promoted, travelers, continuing }
 }
 
 export function resolveEvent(s, pick) {
@@ -388,17 +388,28 @@ export function retreat(s, n) {
   if (![12, 60].includes(n) || s.pending !== null || s.assault !== null) return
   const begin = s.month
   const generation = s.generation
-  const { stock, travelers } = outingPlan(s)
-  let promoted = 0
+  // Sum real deliveries, including the final month before a warning or retirement.
+  // A route cannot change during retreat, so keep just one receipt per disciple.
+  const stock = emptyStock()
+  const receipts = new Map()
+  let promoted = 0,
+    continuing = 0
   const lines = []
   for (let i = 0; i < n; i++) {
     const report = nextMonth(s)
     promoted += report.promoted
+    continuing = report.continuing
+    for (const delivery of report.travelers) {
+      stock[delivery.material] += delivery.total
+      const prior = receipts.get(delivery.id)
+      if (prior) prior.total += delivery.total
+      else receipts.set(delivery.id, delivery)
+    }
     if (s.pending !== null) resolveEvent(s, 1)
     lines.push(...report.lines)
     if (s.assault !== null || generation !== s.generation || report.lines.length) break
   }
-  return { elapsed: s.month - begin, promoted, lines, stock, travelers }
+  return { elapsed: s.month - begin, promoted, lines, stock, travelers: [...receipts.values()], continuing }
 }
 
 export function upgrade(s, site) {
@@ -501,6 +512,7 @@ export function readSave(raw) {
       ids.has(d.id) ||
       !jobs.includes(d.job) ||
       (d.trip !== undefined && (legacy || !materials.includes(d.trip))) ||
+      (d.monthlyTrip !== undefined && (d.monthlyTrip !== true || !d.trip || d.lastSite !== undefined)) ||
       (d.lastSite !== undefined && (legacy || s.month === 0 || !materials.includes(d.lastSite))) ||
       !count(d.rank, maxRank) ||
       !count(d.xp, need(d)) ||

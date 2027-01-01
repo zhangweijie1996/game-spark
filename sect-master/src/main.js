@@ -53,12 +53,14 @@ import estates from '../assets/estates.webp'
 import { button, face, panel } from './ui.js'
 import { gearOrder, equipped, recipes, smith, choosePiece, forms, formOf } from './artifice.js'
 import { dutyOf, affinityOf, materials } from './roots.js'
-import { dispatch, recall, haul, repeatCrew } from './outings.js'
+import { dispatch, recall, haul, repeatCrew, changeDuration } from './outings.js'
 import {
   affinityText,
   rootPanel,
   stockRow,
   travelOptions,
+  crewMatches,
+  retreatNotice,
   journeySheet,
   tripLink,
   tripNotice,
@@ -657,7 +659,7 @@ function show(route, keepScroll = false, restored) {
           .slice(0, 10)
           .map(
             (m) =>
-              `<div class="row">${face(m.id)}<span class="grow">${nameOf(m.id)} · ${jobsText[dutyOf(m)]}<small>${m.trip ? x.current(item[m.trip], haul(s, m).total) : amounts({ herb: harvest(s, { ...m, job: 'farm' }).herb })}</small></span>${button('farm:' + m.id, m.trip ? jobsText.outing : m.job === 'farm' ? t.set : jobsText.farm, '', Boolean(m.trip) || m.job === 'farm')}</div>`
+              `<div class="row">${face(m.id)}<span class="grow">${nameOf(m.id)} · ${jobsText[dutyOf(m)]}<small>${m.trip ? x.current(item[m.trip], haul(s, m).total, m.monthlyTrip) : amounts({ herb: harvest(s, { ...m, job: 'farm' }).herb })}</small></span>${button('farm:' + m.id, m.trip ? jobsText.outing : m.job === 'farm' ? t.set : jobsText.farm, '', Boolean(m.trip) || m.job === 'farm')}</div>`
           )
           .join('') +
         button('furnace', t.brew, 'primary') +
@@ -808,7 +810,7 @@ function show(route, keepScroll = false, restored) {
   } else if (route === 'time') {
     symbol = 'history'
     const blocked = s.assault !== null || s.pending !== null
-    content = `<h3>${date(s.month)} · ${t.lord(s.generation)}</h3><p>${v.fastHint}${v.autoHint}</p>
+    content = `<h3>${date(s.month)} · ${t.lord(s.generation)}</h3><p>${v.fastHint}${v.autoHint}</p>${retreatNotice(s)}
     <div class="line"><b>${v.auto}</b>${button('edict', s.edict ? v.on : v.off, s.edict ? 'on' : '')}</div><div class="line">${v.pay} ${monthly(s).jade}　${t.cap(s.roster.length, capacity(s))}</div>
     ${s.assault !== null ? button('warning', v.priority, 'warning') : ''}${s.pending !== null ? button('event', v.resume, 'primary') : ''}
     <div class="actions">${button('retreat:12', v.skip(1), 'primary', blocked)}${button('retreat:60', v.skip(5), '', blocked)}${button('roster', v.batch)}</div>
@@ -1051,7 +1053,7 @@ sheet.addEventListener('submit', (event) => {
   event.preventDefault()
   const query = sheet.querySelector('#query').value.trim()
   if (screen === 'outings') {
-    travel = { ...travel, query, page: 0 }
+    travel = { ...travel, query, page: 0, batch: '' }
     show('outings')
   } else if (screen === 'roster') changeRoster({ query })
 })
@@ -1287,32 +1289,72 @@ document.addEventListener('click', (event) => {
     case 'travelPage': {
       if (screen !== 'outings') break
       const query = sheet.querySelector('#query').value.trim()
-      const options = { ...travel, query, page: 0 }
+      const options = { ...travel, query, page: 0, batch: '' }
       if (act === 'site' && materials.includes(arg)) options.material = arg
-      if (act === 'crew') options.away = arg === 'away'
+      if (act === 'crew') {
+        options.monthlyOnly = arg === 'monthly'
+        options.away = arg === 'away' || options.monthlyOnly
+      }
       if (act === 'travelPage' && query === travel.query) options.page = travel.page + n
       travel = options
       show('outings')
       break
     }
-    case 'repeatCrew': {
-      if (screen !== 'outings') break
-      const count = repeatCrew(s)
-      if (count) {
-        travel = { ...travel, away: true, query: '', page: 0 }
-        feedback(x.repeated(count))
+    case 'batchDuration':
+    case 'cancelDuration':
+    case 'confirmDuration': {
+      if (screen !== 'outings' || !travel.away) break
+      const query = sheet.querySelector('#query').value.trim()
+      const sameSearch = query === travel.query
+      const monthly = arg === 'monthly'
+      if (act === 'confirmDuration' && sameSearch && travel.batch === arg) {
+        const changed = changeDuration(s, crewMatches(s, travel), monthly)
+        travel = { ...travel, batch: '', monthlyOnly: false }
+        feedback(x.durationSet(changed, monthly))
+      } else {
+        // An edited search must be previewed again before changing the entire result.
+        travel = {
+          ...travel,
+          query,
+          page: sameSearch ? travel.page : 0,
+          batch: act === 'cancelDuration' ? '' : arg,
+        }
+        show('outings', true)
       }
       break
     }
+    case 'repeatCrew': {
+      if (screen !== 'outings') break
+      const monthly = arg === 'monthly'
+      const count = repeatCrew(s, monthly)
+      if (count) {
+        travel = { ...travel, away: true, monthlyOnly: false, query: '', page: 0, batch: '' }
+        feedback(monthly ? x.keptCrew(count) : x.repeated(count))
+      }
+      break
+    }
+    case 'monthly':
     case 'dispatch':
+    case 'duration':
     case 'recall': {
       const member = s.roster.find((m) => m.id === n)
       if (!member) break
       const returning = act === 'recall'
-      if (returning ? !recall(s, member) : screen !== 'outings' || !dispatch(s, member, travel.material)) break
+      const duration = act === 'duration'
+      if (returning) {
+        if (!recall(s, member)) break
+      } else if (duration) {
+        if (!changeDuration(s, [member], !member.monthlyTrip)) break
+      } else {
+        if (screen !== 'outings' || !dispatch(s, member, travel.material, act === 'monthly' ? true : undefined))
+          break
+      }
       const message = returning
         ? x.recalled(nameOf(n), jobsText[member.job])
-        : x.sent(nameOf(n), x.sites[member.trip], item[member.trip], haul(s, member).total)
+        : duration && !member.monthlyTrip
+          ? x.ending(nameOf(n), item[member.trip], jobsText[member.job])
+          : x.sent(nameOf(n), x.sites[member.trip], item[member.trip], haul(s, member).total, member.monthlyTrip)
+      if (screen === 'outings') travel = { ...travel, batch: '' }
       const position = sheetPosition(control)
       save(message)
       show(screen, false, position)

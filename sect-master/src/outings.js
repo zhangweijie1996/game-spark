@@ -14,46 +14,82 @@ export function haul(s, d, material = d.trip) {
   return { base, rich, root, bow, seal, total: base + rich + root + bow + seal }
 }
 
-export function dispatch(s, d, material) {
-  if (!s.roster.includes(d) || !materials.includes(material) || d.trip === material) return false
+// trip overrides the home job. Only an explicit standing order survives a delivery.
+function setMonthly(d, monthly) {
+  if (monthly) {
+    d.monthlyTrip = true
+    delete d.lastSite
+  } else delete d.monthlyTrip
+}
+
+// Redirecting a trip preserves its duration unless the player also selects a new one.
+export function dispatch(s, d, material, monthly) {
+  if (!s.roster.includes(d) || !materials.includes(material)) return false
+  if (monthly === undefined) monthly = Boolean(d.monthlyTrip)
+  if (typeof monthly !== 'boolean') return false
+  if (d.trip === material && Boolean(d.monthlyTrip) === monthly) return false
   d.trip = material
+  setMonthly(d, monthly)
   return true
 }
 
 export function recall(s, d) {
   if (!s.roster.includes(d) || !d.trip) return false
   delete d.trip
+  delete d.monthlyTrip
   return true
 }
 
-// A previous crew is a suggestion only. Never replace this month's choices.
-export function repeatCrew(s) {
-  if (s.roster.some((d) => d.trip)) return 0
+// A duration change never dispatches a new worker or replaces anyone's route.
+export function changeDuration(s, members, monthly) {
+  if (typeof monthly !== 'boolean') return 0
+  const selected = new Set(members)
+  let changed = 0
+  for (const d of s.roster) {
+    if (!selected.has(d) || !d.trip || Boolean(d.monthlyTrip) === monthly) continue
+    setMonthly(d, monthly)
+    changed++
+  }
+  return changed
+}
+
+// Only last month's one-off workers are offered. Standing orders are independent.
+export function repeatCrew(s, monthly = false) {
+  if (typeof monthly !== 'boolean' || s.roster.some((d) => d.trip && !d.monthlyTrip)) return 0
   let sent = 0
-  for (const d of s.roster)
-    if (d.lastSite && materials.includes(d.lastSite)) {
+  for (const d of s.roster) {
+    if (!d.trip && materials.includes(d.lastSite)) {
       d.trip = d.lastSite
+      setMonthly(d, monthly)
       sent++
     }
+  }
   return sent
 }
+
 export function homecoming(s) {
+  let continuing = 0
   for (const d of s.roster) {
-    if (d.trip) {
+    if (d.monthlyTrip) {
+      continuing++
+    } else if (d.trip) {
       d.lastSite = d.trip
       delete d.trip
     } else if (d.lastSite) delete d.lastSite
   }
+  return continuing
 }
+
 export function outingPlan(s, previous = false) {
   const stock = emptyStock()
   const travelers = []
   for (const d of s.roster) {
+    if (previous && d.trip) continue
     const material = previous ? d.lastSite : d.trip
     if (!material) continue
     const { total } = haul(s, d, material)
     stock[material] += total
-    travelers.push({ id: d.id, material, total })
+    travelers.push({ id: d.id, material, total, monthly: Boolean(d.monthlyTrip) })
   }
   return { stock, travelers }
 }

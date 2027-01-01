@@ -29,7 +29,7 @@ export function directoryContent({ rows, page, pages }) {
       return button(
         'person:' + d.id,
         `<span class="ring" style="--percent:${(100 * d.xp) / need(d)}%">${face(d.id)}</span>
-      <span class="directory-name"><b>${nameOf(d.id)}</b><small>${d.trip ? x.toSite(item[d.trip]) : ready ? t.pending : jobsText[d.job]}</small></span>`,
+      <span class="directory-name"><b>${nameOf(d.id)}</b><small>${d.trip ? x.toSite(item[d.trip], d.monthlyTrip) : ready ? t.pending : jobsText[d.job]}</small></span>`,
         ready ? 'directory-person ripe' : 'directory-person'
       )
     })
@@ -108,7 +108,7 @@ function rosterRow(s, m, { mode, sort }) {
   return button(
     (mode ? 'select:' : 'person:') + m.id,
     `${face(m.id)}<span class="grow"><b>${nameOf(m.id)} · ${realm(m)}</b>
-    <small>${title} · ${m.trip ? x.current(item[m.trip], haul(s, m).total) + ' · ' : mode ? jobsText[m.job] + ' · ' : ''}${t.power} ${strength(m)}</small>
+    <small>${title} · ${m.trip ? x.current(item[m.trip], haul(s, m).total, m.monthlyTrip) + ' · ' : mode ? jobsText[m.job] + ' · ' : ''}${t.power} ${strength(m)}</small>
     <span class="bar"><i style="width:${(100 * m.xp) / need(m)}%"></i></span></span><em>${progress}</em>${icon('more')}`,
     'row'
   )

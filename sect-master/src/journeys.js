@@ -1,4 +1,4 @@
-import { journeyText as x, item, jobsText, v4 as v, escapeHTML as esc } from './copy.js'
+import { journeyText as x, item, jobsText, ui as t, v4 as v, escapeHTML as esc } from './copy.js'
 import { face, button, panel } from './ui.js'
 import { icon } from './icons.js'
 import { nameOf } from './lineage.js'
@@ -60,21 +60,39 @@ export function stockRow(s, selected = '') {
     .join('')}</div>`
 }
 
-export function tripLink(s) {
-  const rich = richSite(s)
+function crewCounts(s) {
   const count = s.roster.filter((d) => d.trip).length
+  const monthly = s.roster.filter((d) => d.monthlyTrip).length
+  return { count, monthly }
+}
+
+export function tripLink(s) {
+  const { count, monthly } = crewCounts(s)
   return button(
     'outings',
     relic(8) +
-      `<span class="grow"><b>${x.go}</b><small>${x.forecast(count, item[rich])}</small></span>` +
+      `<span class="grow"><b>${x.go}</b><small>${x.forecast(count, item[richSite(s)], monthly)}</small></span>` +
       icon('more'),
     'trip-link'
   )
 }
 
+export function retreatNotice(s) {
+  const { count, monthly } = crewCounts(s)
+  return count ? `<small class="retreat-crew">${x.retreatHint(monthly, count - monthly)}</small>` : ''
+}
+
+function durationButton(d, style = '') {
+  return button('duration:' + d.id, d.monthlyTrip ? x.finishMonth : x.extend, style)
+}
+
 export function tripNotice(s, d) {
   if (!d.trip) return ''
-  return `<div class="out-duty"><span class="grow"><b>${x.quarry(x.sites[d.trip], item[d.trip])} · ${x.coming(haul(s, d).total)}</b><small>${x.shift(jobsText[d.job])} · ${x.endTrip}</small></span>${button('recall:' + d.id, x.recall)}</div>`
+  const job = jobsText[d.job]
+  const shift = d.monthlyTrip ? x.longShift(job) : x.shift(job)
+  return `<div class="out-duty"><span class="grow"><b>${d.monthlyTrip ? x.monthly : x.once} · ${x.quarry(x.sites[d.trip], item[d.trip])} · ${x.coming(haul(s, d).total)}</b>
+    <small>${shift}</small><small>${x.endTrip}</small></span>
+    <div class="duty-actions">${durationButton(d)}${button('recall:' + d.id, x.recall)}</div></div>`
 }
 
 export function travelOptions(s, material, focus = null) {
@@ -82,20 +100,29 @@ export function travelOptions(s, material, focus = null) {
     material: materials.includes(material) ? material : richSite(s),
     focus,
     away: false,
+    monthlyOnly: false,
+    batch: '',
     page: 0,
     query: '',
   }
 }
 
+// Search and bulk adjustments share the same scope, before pagination.
+export function crewMatches(s, { query, away, monthlyOnly }) {
+  return s.roster.filter(
+    (d) => (!away || d.trip) && (!monthlyOnly || d.monthlyTrip) && (!query || nameOf(d.id).includes(query))
+  )
+}
+
 export function candidates(s, view) {
-  const { material, query, away, focus, page: requested } = view
-  const choices = s.roster.filter((d) => (!away || d.trip) && (!query || nameOf(d.id).includes(query)))
+  const { material, focus, page: requested } = view
+  const choices = crewMatches(s, view)
   const rows = choices.map((d) => ({ d, estimate: haul(s, d, material) }))
   // Keep a dispatched disciple in place so the next tap can't hit somebody else.
   rows.sort((a, b) => Number(b.d.id === focus) - Number(a.d.id === focus) || b.estimate.total - a.estimate.total)
   const pages = Math.max(1, Math.ceil(rows.length / 8))
   const page = Math.max(0, Math.min(requested, pages - 1))
-  return { page, pages, rows: rows.slice(page * 8, page * 8 + 8) }
+  return { page, pages, rows: rows.slice(page * 8, page * 8 + 8), choices }
 }
 
 function missedIncome(s, d, material) {
@@ -107,6 +134,7 @@ function missedIncome(s, d, material) {
 function crewRow(s, { d, estimate }, material) {
   const { base, rich, root, bow, seal, total } = estimate
   const same = d.trip === material
+  const redirect = d.trip && !same
   const bonus = [
     x.base(base),
     rich ? x.rich(rich) : '',
@@ -116,15 +144,27 @@ function crewRow(s, { d, estimate }, material) {
   ]
     .filter(Boolean)
     .join(' · ')
-  const order = same ? 'recall:' : 'dispatch:'
-  const label = same ? x.recall : d.trip ? x.redirect : x.dispatch
-  const duty = d.trip ? x.current(item[d.trip], haul(s, d).total) : missedIncome(s, d, material)
-  return `<div class="crew-member${same ? ' underway' : ''}">
+  const name = nameOf(d.id)
+  const tag = d.trip
+    ? `<span class="trip-term${d.monthlyTrip ? ' monthly' : ''}">${d.monthlyTrip ? x.monthly : x.once}</span>`
+    : ''
+  const duty = d.trip
+    ? x.currentRoute(item[d.trip], haul(s, d).total) +
+      ' · ' +
+      (d.monthlyTrip ? x.pausedJob(jobsText[d.job]) : x.shift(jobsText[d.job]))
+    : missedIncome(s, d, material)
+  const amount = redirect ? x.redirectYield(total) : same ? x.coming(total) : `${item[material]} +${total}`
+  const choices = d.trip
+    ? (same ? durationButton(d) : button('dispatch:' + d.id, x.redirect(item[material]), 'primary')) +
+      button('recall:' + d.id, x.recall, 'recall')
+    : button('monthly:' + d.id, x.dispatchMonthly, 'primary') + button('dispatch:' + d.id, x.dispatch)
+  return `<div class="crew-member${same ? ' underway' : ''}" role="group" aria-label="${name}">
     ${face(d.id)}
-    <span class="grow"><b>${nameOf(d.id)} <em>${x.roots[rootOf(d.id)]}</em></b>
-    <small>${duty}${d.trip ? ' · ' + x.shift(jobsText[d.job]) : ''}</small>
-    <small class="haul-detail">${bonus}</small></span>
-    <span class="crew-action"><b>${item[material]} +${total}</b>${button(order + d.id, label, same ? '' : 'primary')}${d.trip && !same ? button('recall:' + d.id, x.recall, 'recall') : ''}</span>
+    <span class="grow"><b>${name} <em>${x.roots[rootOf(d.id)]}</em></b> ${tag}
+    <small>${duty}</small>
+    <small class="haul-detail">${redirect ? x.redirectBonus(item[material], bonus) : bonus}</small>
+    ${redirect ? durationButton(d, 'duration-link') : ''}</span>
+    <span class="crew-action"><b>${amount}</b><span class="crew-buttons">${choices}</span></span>
   </div>`
 }
 
@@ -137,16 +177,31 @@ function previousCrew(s) {
     .map((k) => x.current(item[k], stock[k]))
     .join(' · ')
   return `<div class="repeat-crew"><span class="grow"><b>${x.lastCrew(names, travelers.length)}</b><small>${items}</small></span>
-    ${button('repeatCrew', x.repeat)}</div>`
+    <div class="crew-buttons">${button('repeatCrew:monthly', x.keepCrew, 'primary')}${button('repeatCrew:once', x.repeat)}</div></div>`
+}
+
+function durationTools(choices, batch) {
+  if (!choices.length) return ''
+  const monthly = choices.filter((d) => d.monthlyTrip).length
+  const once = choices.length - monthly
+  const pending = batch === 'monthly' ? once : batch === 'once' ? monthly : 0
+  const text = pending ? (batch === 'monthly' ? x.confirmMonthly(once) : x.confirmOnce(monthly)) : x.batchHelp
+  const buttons = pending
+    ? button('cancelDuration', t.cancel) + button('confirmDuration:' + batch, x.confirm, 'primary')
+    : (once ? button('batchDuration:monthly', x.bulkMonthly(once)) : '') +
+      (monthly ? button('batchDuration:once', x.bulkOnce(monthly)) : '')
+  return `<div class="duration-tools${pending ? ' review' : ''}"><small>${text}</small><div class="crew-buttons">${buttons}</div></div>`
 }
 
 export function journeySheet(s, view) {
-  const { material, away, query } = view
-  const { rows, pages, page } = candidates(s, view)
-  const count = s.roster.filter((d) => d.trip).length
+  const { material, away, monthlyOnly, query, batch } = view
+  const { rows, pages, page, choices } = candidates(s, view)
+  const { count, monthly } = crewCounts(s)
   const instructions = count ? x.expectedStock : x.gatherHint
   const filter = `<form class="crew-filters">
-    ${button('crew:all', x.crew, !away ? 'on' : '') + button('crew:away', x.totalOut(count), away ? 'on' : '')}
+    ${button('crew:all', x.crew, !away ? 'on' : '')}
+    ${button('crew:away', x.totalOut(count), away && !monthlyOnly ? 'on' : '')}
+    ${button('crew:monthly', x.totalMonthly(monthly), monthlyOnly ? 'on' : '')}
     <input type="search" id="query" maxlength="8" aria-label="${x.crewSearch}" placeholder="${v.search}" value="${esc(query)}"><button>${v.searchGo}</button>
   </form>`
   const paging =
@@ -155,22 +210,32 @@ export function journeySheet(s, view) {
       : ''
   const group = rows.length
     ? rows.map((row) => crewRow(s, row, material)).join('')
-    : `<p>${away && !count ? x.empty : v.noCandidate}</p>`
+    : `<p>${monthlyOnly && !monthly ? x.noMonthly : away && !count ? x.empty : v.noCandidate}</p>`
   return {
     page,
     content: `<div class="gathering">
     <div class="line"><b>${x.owned}</b><small>${instructions}</small></div>
     ${stockRow(s, material)}
     <div class="site-info"><b>${x.quarry(x.sites[material], item[material])}</b><small>${x.uses[material]}</small></div>
-    <p>${x.tripHelp}</p>${count || away || query ? '' : previousCrew(s)}${filter}${group}${paging}
+    <p>${x.tripHelp}</p>${count > monthly || away || query ? '' : previousCrew(s)}${filter}
+    ${away ? durationTools(choices, batch) : ''}${group}${paging}
   </div>`,
   }
 }
 
-export function tripRecap({ travelers }) {
+export function tripRecap({ travelers, stock, continuing = 0 }) {
   if (!travelers.length) return ''
   const list = travelers
-    .map(({ id, material, total }) => `<small>${x.details(nameOf(id), item[material], total)}</small>`)
+    .map(
+      ({ id, material, total, monthly }) =>
+        `<small>${x.details(nameOf(id), item[material], total, monthly)}</small>`
+    )
     .join('')
-  return `<details class="delivery"${travelers.length <= 3 ? ' open' : ''}><summary>${x.backHome(travelers.length)}</summary><div>${list}</div></details>`
+  const totals = stock
+    ? materials
+        .filter((k) => stock[k])
+        .map((k) => `<span>${item[k]} +${stock[k]}</span>`)
+        .join('')
+    : ''
+  return `${totals ? `<div class="retreat-totals"><b>${x.retreatTotals}</b>${totals}</div>` : ''}<details class="delivery"${travelers.length <= 3 ? ' open' : ''}><summary>${x.backHome(travelers.length, continuing)}</summary><div>${list}</div></details>`
 }

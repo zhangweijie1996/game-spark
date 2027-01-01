@@ -337,7 +337,7 @@ body:not(.still) .new-estate .estate-art {
 }
 .crew-filters {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
   gap: 6px;
   margin-bottom: 8px;
 }
@@ -372,7 +372,89 @@ body:not(.still) .new-estate .estate-art {
   font-size: 14px;
 }
 .crew-action button {
-  min-width: 78px;
+  min-width: 76px;
+}
+.crew-buttons,
+.duty-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.body .crew-buttons button,
+.body .duty-actions button {
+  white-space: nowrap;
+  min-height: 35px;
+  font-size: 14px;
+  padding: 5px 11px;
+}
+.body .crew-action .recall {
+  background: #fffdf6;
+  color: #80531f;
+  border-color: #e6cc9d;
+}
+.trip-term {
+  display: inline-block;
+  color: #885721;
+  background: #fff1d0;
+  border: 1px solid #e8cf98;
+  font: 600 12px/1.5 var(--serif);
+  letter-spacing: 0.04em;
+  padding: 0 6px;
+  border-radius: 10px;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.trip-term.monthly {
+  background: #d8f4ea;
+  color: #155d51;
+  border-color: #86c8b5;
+}
+.body .crew-member .duration-link {
+  min-height: 28px;
+  padding: 2px 9px;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.duration-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px;
+  background: #edf8f3;
+  padding: 8px 10px;
+  border-radius: 12px;
+  margin: 0 0 8px;
+}
+.duration-tools.review {
+  background: #fff5de;
+}
+.body .duration-tools small {
+  color: var(--pine);
+  flex: 1 1 185px;
+  line-height: 1.5;
+}
+.body .retreat-crew,
+.retreat-totals {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 8px 12px;
+  margin: 8px 0;
+  border-radius: 10px;
+  color: #166758;
+  background: #e4f6ed;
+  line-height: 1.6;
+}
+.retreat-totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.retreat-totals span {
+  white-space: nowrap;
 }
 .body .crew-member .haul-detail {
   color: #11715d;
@@ -433,6 +515,16 @@ body:not(.still) .new-estate .estate-art {
   .body .weapon-shape small,
   .body .supply small {
     font-size: 11.5px;
+  }
+  .body .crew-buttons button {
+    padding: 5px 9px;
+    font-size: 13px;
+  }
+  .crew-action .crew-buttons,
+  .duty-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
   }
   .body .crew-filters button,
   .body .crew-filters input {
@@ -532,11 +624,6 @@ body:not(.still) .new-estate .estate-art {
   }
 }
 
-.body .crew-action .recall {
-  min-height: 30px;
-  padding: 2px 6px;
-  font-size: 13px;
-}
 .repeat-crew {
   display: flex;
   align-items: center;
@@ -548,8 +635,37 @@ body:not(.still) .new-estate .estate-art {
   border-radius: 12px;
   font-size: 14px;
 }
-.repeat-crew button {
+.repeat-crew .crew-buttons {
   flex: none;
+}
+@media (max-width: 510px) {
+  .crew-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .body .crew-filters input {
+    grid-column: span 2;
+  }
+  .body .crew-filters button,
+  .body .crew-filters input {
+    min-height: 34px;
+  }
+  .repeat-crew {
+    flex-wrap: wrap;
+  }
+  .repeat-crew .grow,
+  .repeat-crew .crew-buttons,
+  .duration-tools .crew-buttons {
+    flex: 1 1 100%;
+  }
+  .repeat-crew button,
+  .duration-tools button {
+    flex: 1;
+  }
+  .trip-term {
+    font-size: 11px;
+    padding: 0 4px;
+    letter-spacing: 0;
+  }
 }
 
 /* Put lessons beside the main controls on wide screens, and directly above them

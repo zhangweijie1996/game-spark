@@ -1,0 +1,504 @@
+/* Landmarks share the map's scroll plane. Their plaques remain readable over snow. */
+.estate-art {
+  display: block;
+  width: 74px;
+  flex: none;
+  aspect-ratio: 1;
+  background: var(--estates) no-repeat;
+}
+.estate-pin {
+  position: absolute;
+  width: clamp(64px, min(12%, 20dvh), 238px);
+  aspect-ratio: 1;
+  display: block;
+  transform: translate(-50%, -90%);
+  touch-action: pan-x;
+  outline-offset: 1px;
+  border-radius: 44%;
+}
+.estate-pin .estate-art {
+  width: 100%;
+  filter: drop-shadow(0 4px 4px #143e4454);
+  transition: translate 0.2s;
+  pointer-events: none;
+}
+.estate-pin:hover .estate-art,
+.estate-pin:focus-visible .estate-art {
+  translate: 0 -3%;
+}
+.estate-pin:hover,
+.estate-pin:focus-visible {
+  z-index: 2;
+}
+.estate-plaque {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  transform: translate(-50%, 50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px 5px 11px;
+  border-radius: 7px 14px;
+  border: 1px solid #fffbe7;
+  font: bold clamp(13px, 1.1vw, 18px) / 1.15 var(--serif);
+  color: #154f48;
+  background: linear-gradient(#fffef9, #def9ee);
+  box-shadow:
+    0 2px 7px #17433b70,
+    inset 0 0 0 1px #9fcfb7;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.estate-plaque small {
+  width: 1.42em;
+  line-height: 1.42;
+  font-family: Georgia, serif;
+  color: white;
+  background: #297969;
+  border-radius: 50%;
+}
+body:not(.still) .new-estate .estate-art {
+  animation: raise-estate 0.65s ease-out;
+  transform-origin: center bottom;
+}
+@keyframes raise-estate {
+  from {
+    opacity: 0.05;
+    transform: translateY(10%) scale(0.8);
+  }
+  60% {
+    transform: translateY(-3%) scale(1.04);
+  }
+}
+.estate-row {
+  gap: 10px;
+}
+.estate-row .grow small {
+  margin-top: 3px;
+}
+.estate-row.blueprint .estate-art {
+  filter: saturate(0.63);
+}
+.body .estate-mini,
+.body .location-link {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  color: #167562;
+  background: none;
+  box-shadow: none;
+}
+.body .location-link {
+  min-height: 28px;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.estate-hero {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 14px;
+  margin-bottom: 14px;
+  background: linear-gradient(117deg, #cbeeea, #fffbe5);
+  border: 1px solid #cee6d5;
+  border-radius: 18px;
+}
+.estate-hero .estate-art {
+  width: 38%;
+  max-width: 180px;
+}
+.body .estate-hero h3 {
+  font-size: 20px;
+  margin: 6px 0;
+}
+.body .estate-hero p {
+  margin: 0;
+}
+.estate-use > button {
+  margin: 4px 6px 4px 0;
+}
+.estate-use > .forge-link,
+.estate-use > .trip-link {
+  margin-right: 0;
+}
+.body .duty-tabs.with-outings {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+/* Small art plates double as inventory and travel shortcuts. */
+.supply-art,
+.relic-art,
+.studio .supply-art {
+  width: 54px;
+  display: block;
+  flex: none;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background-image: var(--arms);
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1px #91653f29;
+}
+.body .trip-link,
+.root-band,
+.out-duty {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  line-height: 1.5;
+  padding: 10px 14px;
+  margin: 0 0 13px;
+  border: 1px solid #b8decd;
+  border-radius: 15px;
+  background: linear-gradient(118deg, #edfbf4, #effbf6 52%, #fff7dd);
+}
+.body .trip-link .ico {
+  flex: none;
+  color: #387568;
+}
+.body .trip-link small,
+.body .root-band small {
+  font-weight: 400;
+}
+.relic-art,
+.studio .relic-art {
+  background-image: var(--relics);
+}
+:is(.crew-member, .root-band, .out-duty, .trip-link) > .grow {
+  flex: 1;
+  min-width: 0;
+}
+.body .trip-link .relic-art,
+.root-band .supply-art {
+  width: 46px;
+}
+.root-band,
+.out-duty {
+  gap: 9px;
+  font-size: 14px;
+  padding: 9px 11px;
+  margin: 10px 0;
+}
+.root-band button,
+.out-duty button {
+  flex: none;
+}
+.out-duty {
+  background: #fff8e7;
+  border-color: #edd5a3;
+}
+.supply-row,
+.weapon-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.body .weapon-shape,
+.body .supply {
+  min-width: 0;
+  position: relative;
+  padding: 5px 5px 8px;
+  gap: 2px;
+  flex-direction: column;
+  background: linear-gradient(#fff, #f7fdfa);
+  line-height: 1.4;
+}
+.body .weapon-shape[aria-pressed='true'],
+.body .supply[aria-pressed='true'] {
+  background: linear-gradient(#f5fffb, #c9f2e1);
+  border-color: #16856b;
+  box-shadow: 0 0 0 1px #16856b;
+}
+.body .supply .supply-art,
+.body .weapon-shape .artifact {
+  width: 100%;
+  max-width: 82px;
+  border-radius: 8px;
+  margin: 0 auto 3px;
+}
+.body .supply i,
+.body .weapon-shape i {
+  font: 600 11px/1.3 var(--serif);
+  position: absolute;
+  right: -2px;
+  top: 1px;
+  background: #ffedb6;
+  color: #7b4319;
+  padding: 2px 5px;
+  border-radius: 6px 11px 4px 6px;
+  box-shadow: inset 0 0 0 1px #dab36da1;
+}
+.body .weapon-shape i {
+  color: #fff;
+  background: #14725ef2;
+  box-shadow: 0 2px 6px #23503c33;
+}
+.body .supply small,
+.body .weapon-shape small {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.15px;
+}
+.body .supply strong {
+  color: #047658;
+}
+.site-info,
+.form-effect {
+  display: flex;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  background: #edf9f3;
+  color: #136357;
+  border-radius: 9px;
+  padding: 8px 10px;
+  margin: 6px 0 10px;
+  font-size: 14px;
+}
+.form-effect {
+  font-weight: 600;
+}
+.body .form-effect small {
+  color: #88602c;
+}
+.body .piece .form-effect {
+  margin: 8px 0 4px;
+  padding: 5px 8px;
+  background: #fffef8bd;
+}
+.body .compare .form-effect {
+  justify-content: center;
+  text-align: center;
+}
+.body .studio .shortage,
+.body .find-materials {
+  color: #8b5018;
+  border-color: #e8c589;
+  background: #fff6dd;
+}
+.shortcuts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.form-picker {
+  margin: 12px 0 16px;
+}
+.crew-filters {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.body .crew-filters input {
+  width: 100%;
+  min-width: 0;
+}
+.crew-member {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 10px 8px;
+  line-height: 1.5;
+}
+.crew-member.underway {
+  background: #e2f7eb;
+  border-radius: 12px;
+  border-color: transparent;
+}
+.body .crew-member em {
+  color: #936626;
+  font-size: 13px;
+  font-style: normal;
+}
+.crew-action {
+  display: grid;
+  justify-items: stretch;
+  gap: 4px;
+  text-align: center;
+  color: #116d5d;
+  font-size: 14px;
+}
+.crew-action button {
+  min-width: 78px;
+}
+.body .crew-member .haul-detail {
+  color: #11715d;
+}
+.body .delivery {
+  padding: 9px 14px;
+  background: #edf8ed;
+  border-radius: 12px;
+  margin: 12px 0;
+  border: 1px solid #d5e9d3;
+}
+.delivery summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #165c4e;
+}
+.delivery div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 5px;
+  margin-top: 10px;
+  max-height: 180px;
+  overflow: auto;
+}
+@media (max-width: 620px) {
+  .body .duty-tabs.with-outings button {
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 0;
+  }
+  .body .root-band,
+  .body .out-duty {
+    font-size: 13px;
+    padding: 8px;
+    gap: 7px;
+  }
+  .root-band .supply-art {
+    width: 36px;
+  }
+  .body .root-band button,
+  .body .out-duty button {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+  .body .root-band small,
+  .body .out-duty small {
+    font-size: 12px;
+  }
+  .weapon-row,
+  .supply-row {
+    gap: 5px;
+  }
+  .body .weapon-shape,
+  .body .supply {
+    padding: 3px 2px 6px;
+    font-size: 14px;
+  }
+  .body .weapon-shape small,
+  .body .supply small {
+    font-size: 11.5px;
+  }
+  .body .crew-filters button,
+  .body .crew-filters input {
+    font-size: 13px;
+    padding: 5px 8px;
+  }
+  .body .crew-member {
+    font-size: 14px;
+    gap: 8px;
+    padding-inline: 4px;
+  }
+  .body .crew-member small {
+    font-size: 12px;
+  }
+  .crew-member .face {
+    width: 41px;
+  }
+  .body .crew-action button {
+    min-width: 61px;
+    font-size: 14px;
+    padding: 6px 8px;
+  }
+  .body .estate-row {
+    padding-inline: 2px;
+    gap: 7px;
+  }
+  .estate-row .estate-art {
+    width: 54px;
+  }
+  .estate-row button:not(.estate-mini):not(.location-link) {
+    padding: 5px 8px;
+    font-size: 13px;
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+  .estate-hero {
+    padding: 10px;
+    gap: 10px;
+  }
+  .body .estate-hero h3 {
+    font-size: 17px;
+  }
+  .body .trip-link {
+    padding: 8px;
+    gap: 9px;
+  }
+  .body .trip-link small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .root-band .supply-art {
+    display: none;
+  }
+  .body .crew-filters {
+    gap: 3px;
+  }
+  .body .crew-filters button {
+    padding: 4px 6px;
+  }
+  .body .weapon-shape small {
+    font-size: 11px;
+    letter-spacing: -0.5px;
+  }
+  .estate-row .estate-art {
+    width: 43px;
+  }
+  .estate-row button:not(.estate-mini):not(.location-link) {
+    width: 68px;
+    flex: none;
+  }
+}
+@media (max-height: 620px) {
+  .estate-plaque {
+    font-size: 12px;
+    padding: 3px 6px;
+    gap: 3px;
+  }
+  .body .supply .supply-art,
+  .body .weapon-shape .artifact {
+    max-width: 52px;
+  }
+}
+@media (max-height: 400px) {
+  .estate-pin {
+    width: 58px;
+  }
+  .estate-plaque {
+    font-size: 11px;
+    padding: 3px 5px;
+  }
+  .estate-plaque small {
+    font-size: 10px;
+  }
+}
+
+.body .crew-action .recall {
+  min-height: 30px;
+  padding: 2px 6px;
+  font-size: 13px;
+}
+.repeat-crew {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #f7f1dc;
+  padding: 10px;
+  margin: 10px 0;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.repeat-crew button {
+  flex: none;
+}

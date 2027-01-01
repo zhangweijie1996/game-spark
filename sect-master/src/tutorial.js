@@ -21,7 +21,9 @@ export function firstTrialLesson(s) {
     months = Infinity
   for (const d of party) {
     const left = need(d) - d.xp
-    const time = left === 0 ? 0 : Math.ceil(left / harvest(s, d).xp)
+    const now = harvest(s, d).xp
+    const next = d.trip ? harvest(s, { ...d, trip: undefined }).xp : now
+    const time = left === 0 ? 0 : 1 + Math.ceil(Math.max(0, left - now) / next)
     if (time < months) {
       member = d
       months = time

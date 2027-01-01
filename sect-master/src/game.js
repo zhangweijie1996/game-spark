@@ -11,6 +11,8 @@ import {
   trace,
   nameOf,
 } from './lineage.js'
+import { dutyOf, materials } from './roots.js'
+import { outingPlan, validateStock, homecoming } from './outings.js'
 import { gearBonus, raiseGear, tierPower, validateGear } from './artifice.js'
 import { skills, bookBonus, resonance, trialBook, worldBook, validateManuals } from './manuals.js'
 import { raid, battle } from './jianghu.js'
@@ -78,7 +80,8 @@ export function formationPower(s, ids, enemy = trialBook(s.stage)) {
         (ids.includes(d.teacher) ? 40 : 0) +
         strength(d) +
         Math.floor((bonus - 60) * 0.7) +
-        (s.master === id ? 40 : 0)
+        (s.master === id ? 40 : 0) +
+        (i === 0 ? gearBonus(d, 'vanguard') : 0)
       )
     },
     50 * s.estates.array + 45 * s.beast + Math.min(500, s.ascensions * 50) + (s.secret === 2 ? 260 : 0)
@@ -119,9 +122,10 @@ export function newGame() {
 
 export function harvest(s, d) {
   const [mind, body, luck, aptitude] = identity(d.id).stats
-  const bonus = aptitude === d.job ? 1.5 : 1
+  const job = dutyOf(d)
+  const bonus = aptitude === job ? 1.5 : 1
   const xp = Math.floor(
-    (d.job === 'train' ? (17 + Math.floor(mind / 10) + 5 * s.level.arena) * bonus : 9) +
+    (job === 'train' ? (17 + Math.floor(mind / 10) + 5 * s.level.arena) * bonus + gearBonus(d, 'practice') : 9) +
       bookBonus(d, 'growth', 'xp') +
       gearBonus(d, 'xp') +
       renown(s) +
@@ -134,7 +138,7 @@ export function harvest(s, d) {
       (s.master !== null && s.master !== d.id ? 5 : 0)
   )
   const herb =
-    d.job === 'farm'
+    job === 'farm'
       ? Math.floor(
           (6 +
             (d.path === 3 ? 14 : 0) +
@@ -145,7 +149,7 @@ export function harvest(s, d) {
         )
       : 0
   const jade =
-    d.job === 'trade'
+    job === 'trade'
       ? Math.floor(
           (18 +
             (d.path === 5 ? 20 : 0) +
@@ -157,7 +161,7 @@ export function harvest(s, d) {
         )
       : 0
   const fame =
-    d.job === 'patrol'
+    job === 'patrol'
       ? Math.floor(
           (2 +
             (d.path === 2 ? 6 : 0) +
@@ -211,6 +215,8 @@ export function nextMonth(s, random = Math.random) {
   if (s.pending !== null) return
   s.omen = null
   const yieldAll = monthly(s)
+  const { stock, travelers } = outingPlan(s)
+  for (const k of materials) if (stock[k]) yieldAll[k] = stock[k]
   const training = []
   for (const d of s.roster) {
     const { xp } = harvest(s, d)
@@ -230,6 +236,8 @@ export function nextMonth(s, random = Math.random) {
   const lines = lifeMonth(s, poor)
   if (poor) lines.push(v.unpaid)
   lines.push(...raid(s, partyPower(s, s.party, null)))
+  // Outings still occupy this month's work and patrol until the gates close.
+  homecoming(s)
   const promoted = s.edict ? performBreakthroughs(s, s.roster, true).steps.length : 0
   const ready = s.roster.filter(canAdvance).map((d) => d.id)
   for (const line of lines) s.log.unshift(date(s.month) + '    ' + line)
@@ -239,7 +247,7 @@ export function nextMonth(s, random = Math.random) {
     s.pending = (s.previous + 1 + roll) % choices.length
     s.previous = s.pending
   }
-  return { yieldAll, ready, training, lines, promoted }
+  return { yieldAll, ready, training, lines, promoted, travelers }
 }
 
 export function resolveEvent(s, pick) {
@@ -380,6 +388,7 @@ export function retreat(s, n) {
   if (![12, 60].includes(n) || s.pending !== null || s.assault !== null) return
   const begin = s.month
   const generation = s.generation
+  const { stock, travelers } = outingPlan(s)
   let promoted = 0
   const lines = []
   for (let i = 0; i < n; i++) {
@@ -389,7 +398,7 @@ export function retreat(s, n) {
     lines.push(...report.lines)
     if (s.assault !== null || generation !== s.generation || report.lines.length) break
   }
-  return { elapsed: s.month - begin, promoted, lines }
+  return { elapsed: s.month - begin, promoted, lines, stock, travelers }
 }
 
 export function upgrade(s, site) {
@@ -491,6 +500,8 @@ export function readSave(raw) {
       !count(d.id, legacy ? 8 : 1e8) ||
       ids.has(d.id) ||
       !jobs.includes(d.job) ||
+      (d.trip !== undefined && (legacy || !materials.includes(d.trip))) ||
+      (d.lastSite !== undefined && (legacy || s.month === 0 || !materials.includes(d.lastSite))) ||
       !count(d.rank, maxRank) ||
       !count(d.xp, need(d)) ||
       !count(d.since, s.month) ||
@@ -522,6 +533,7 @@ export function readSave(raw) {
     return migrated
   }
   s.omen ??= null
+  validateStock(s, count)
   validateDynasty(s, ids, count)
   return s
 }

@@ -1,8 +1,10 @@
 import { ageOf, lifespan, nameOf } from './lineage.js'
 import { capacity, jobs, maxRank, need, strength, canAdvance, brewCost } from './game.js'
-import { escapeHTML as esc, jobsText, realm, ui as t, v4 as v } from './copy.js'
+import { escapeHTML as esc, jobsText, realm, ui as t, v4 as v, item, journeyText as x } from './copy.js'
 import { button, face } from './ui.js'
 import { icon } from './icons.js'
+import { dutyOf } from './roots.js'
+import { haul } from './outings.js'
 
 export function rosterOptions(mode = '', duty = 'all') {
   const sort = mode === 'party' || mode === 'teacher' ? 'power' : 'join'
@@ -27,7 +29,7 @@ export function directoryContent({ rows, page, pages }) {
       return button(
         'person:' + d.id,
         `<span class="ring" style="--percent:${(100 * d.xp) / need(d)}%">${face(d.id)}</span>
-      <span class="directory-name"><b>${nameOf(d.id)}</b><small>${ready ? t.pending : jobsText[d.job]}</small></span>`,
+      <span class="directory-name"><b>${nameOf(d.id)}</b><small>${d.trip ? x.toSite(item[d.trip]) : ready ? t.pending : jobsText[d.job]}</small></span>`,
         ready ? 'directory-person ripe' : 'directory-person'
       )
     })
@@ -45,7 +47,7 @@ export function directoryContent({ rows, page, pages }) {
 
 function groupsByDuty(roster) {
   const groups = Object.fromEntries(jobs.map((job) => [job, []]))
-  for (const d of roster) groups[d.job].push(d)
+  for (const d of roster) (groups[dutyOf(d)] ??= []).push(d)
   return groups
 }
 
@@ -66,28 +68,31 @@ export function rosterResults(s, selected, { mode, duty, filter, query, sort }) 
     if (student && (d.id === selected || d.post < 1 || d.rank <= student.rank)) return false
     if (mode === 'friend' && (d.id === selected || d.peer !== null)) return false
     return (
-      filter === 'all' || filter === d.job || filter === String(d.post) || (filter === 'ready' && canAdvance(d))
+      filter === 'all' ||
+      filter === dutyOf(d) ||
+      filter === String(d.post) ||
+      (filter === 'ready' && canAdvance(d))
     )
   })
   if (sort === 'power') matches.sort((a, b) => strength(b) - strength(a))
   if (sort === 'age') matches.sort((a, b) => lifespan(a) - ageOf(s, a) - (lifespan(b) - ageOf(s, b)))
   const groups = groupsByDuty(matches)
-  const list = mode ? matches : duty === 'all' ? jobs.flatMap((job) => groups[job]) : groups[duty]
+  const list = mode ? matches : duty === 'all' ? Object.values(groups).flat() : (groups[duty] ?? [])
   return { groups, list, total: matches.length }
 }
 
-const dutyArt = { train: 'arena', farm: 'herb', trade: 'jade', patrol: 'fame' }
+const dutyArt = { train: 'arena', farm: 'herb', trade: 'jade', patrol: 'fame', outing: 'journey' }
 function dutyTabs(duty, groups, total) {
-  const choices = ['all', ...jobs]
+  const choices = ['all', ...jobs, ...(groups.outing || duty === 'outing' ? ['outing'] : [])]
     .map((job) => {
       const all = job === 'all'
       const text = all ? v.allDuties : jobsText[job]
-      const count = all ? total : groups[job].length
+      const count = all ? total : (groups[job]?.length ?? 0)
       return `<button type="button" data-act="duty:${job}" aria-pressed="${job === duty}">
       ${text}<b>${count}</b></button>`
     })
     .join('')
-  return `<div class="duty-tabs" role="group" aria-label="${v.duties}">${choices}</div>`
+  return `<div class="duty-tabs${groups.outing || duty === 'outing' ? ' with-outings' : ''}" role="group" aria-label="${v.duties}">${choices}</div>`
 }
 
 function rosterRow(s, m, { mode, sort }) {
@@ -103,7 +108,7 @@ function rosterRow(s, m, { mode, sort }) {
   return button(
     (mode ? 'select:' : 'person:') + m.id,
     `${face(m.id)}<span class="grow"><b>${nameOf(m.id)} · ${realm(m)}</b>
-    <small>${title} · ${mode ? jobsText[m.job] + ' · ' : ''}${t.power} ${strength(m)}</small>
+    <small>${title} · ${m.trip ? x.current(item[m.trip], haul(s, m).total) + ' · ' : mode ? jobsText[m.job] + ' · ' : ''}${t.power} ${strength(m)}</small>
     <span class="bar"><i style="width:${(100 * m.xp) / need(m)}%"></i></span></span><em>${progress}</em>${icon('more')}`,
     'row'
   )
@@ -113,7 +118,7 @@ function pageGroups(s, rows, view, groups) {
   const member = (m) => rosterRow(s, m, view)
   if (view.mode) return rows.map(member).join('')
   const onPage = groupsByDuty(rows)
-  return jobs
+  return Object.keys(onPage)
     .filter((job) => onPage[job].length)
     .map(
       (job) => `<section class="duty-group" aria-labelledby="duty-${job}">
@@ -198,10 +203,11 @@ export function rosterSheet(s, selected, view) {
     <select id="sort" aria-label="${v.byJoin}">${options(order, sort)}</select>
     <input type="search" maxlength="8" id="query" value="${esc(query)}" placeholder="${v.search}" aria-label="${v.search}">
     <button>${v.searchGo}</button></form>`
+  const assignable = list.filter((d) => !d.trip).length
   const assignment =
     bulk && !mode
-      ? `<p>${v.count(list.length)} · ${v.batchHint}</p>
-    <div class="actions mini">${[...jobs, 'auto'].map((k) => button('assign:' + k, jobsText[k] ?? v.match, '', !list.length)).join('')}</div>`
+      ? `<p>${v.count(assignable)} · ${v.batchHint}${assignable < list.length ? x.paused : ''}</p>
+    <div class="actions mini">${[...jobs, 'auto'].map((k) => button('assign:' + k, jobsText[k] ?? v.match, '', !assignable)).join('')}</div>`
       : ''
   const members = rows.length ? pageGroups(s, rows, view, groups) : `<p>${mode ? v.noCandidate : v.empty}</p>`
   const paging =

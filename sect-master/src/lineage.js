@@ -1,4 +1,5 @@
 import { people, v4 as v, date, realm } from './copy.js'
+import { emptyStock, variantOf, rootOf } from './roots.js'
 export const talent = [
   [95, 78, 82, 'train'],
   [85, 72, 92, 'farm'],
@@ -31,9 +32,9 @@ export function disciple(id, job = 'train') {
 export function identity(id) {
   if (id < 9) return { profile: people[id], stats: talent[id], age: ages[id], portrait: id }
   const word = (id * 7919) % 65536
-  const variant = (id * 48271) % 2147483647
+  const variant = variantOf(id)
   const slot = variant % 4
-  const profile = v.newcomer(word, variant, slot)
+  const profile = v.newcomer(word, variant, slot, rootOf(id))
   return {
     profile,
     stats: [
@@ -50,7 +51,7 @@ export const nameOf = (id) => identity(id).profile[0]
 export const ageOf = (s, d) => identity(d.id).age + Math.floor((s.month - d.since) / 12)
 export const lifespan = (d) =>
   [66, 78, 92, 110, 130, 155, 180, 210, 250, 300][Math.floor(d.rank / 3)] + d.extension
-export const canAscend = (s, d) => d.rank === 29 && s.stage === 10
+export const canAscend = (s, d) => !d.trip && d.rank === 29 && s.stage === 10
 export const nextPost = [1, 3, 6]
 export const estateKeys = ['forge', 'ward', 'cave', 'beast', 'shrine', 'array']
 export const estateFee = (s, k) => 180 * (s.estates[k] + 1) ** 2
@@ -83,7 +84,7 @@ export function dynasty() {
     archive: [],
     edict: false,
     estates: { forge: 0, ward: 0, cave: 0, beast: 0, shrine: 0, array: 0 },
-    ore: 0,
+    ...emptyStock(),
     beast: 0,
     factions: [
       { trust: 20, annexed: false },
@@ -264,7 +265,8 @@ export function lifeMonth(s, poor) {
     if (poor) d.bond = Math.max(0, d.bond - 5)
     if (d.peer !== null && d.id < d.peer) {
       const friend = members.get(d.peer)
-      if (friend.job === d.job && d.affinity >= 0) d.affinity = friend.affinity = Math.min(100, d.affinity + 3)
+      if ((d.trip ? friend.trip === d.trip : !friend.trip && friend.job === d.job) && d.affinity >= 0)
+        d.affinity = friend.affinity = Math.min(100, d.affinity + 3)
     }
     if (ageOf(s, d) >= lifespan(d)) deaths.push(d)
   }
@@ -298,7 +300,7 @@ export function validateDynasty(s, ids, count) {
     !Array.isArray(s.retired) ||
     s.retired.length > 9 ||
     !s.retired.every((id) => count(id, 8) && !ids.has(id)) ||
-    !['ascensions', 'warWins', 'warLosses', 'ore'].every((k) => count(s[k])) ||
+    !['ascensions', 'warWins', 'warLosses'].every((k) => count(s[k])) ||
     typeof s.edict !== 'boolean' ||
     !estateKeys.every((k) => count(s.estates[k], 5)) ||
     !count(s.beast, s.estates.beast) ||

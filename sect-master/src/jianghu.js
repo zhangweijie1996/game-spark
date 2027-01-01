@@ -1,4 +1,5 @@
 import { raiseGear } from './artifice.js'
+import { dutyOf } from './roots.js'
 import { v4 as v } from './copy.js'
 import { estateKeys, estateFee, nameOf, trace } from './lineage.js'
 
@@ -15,7 +16,7 @@ export const opposing = [1350, 2500, 3650, 425, 1400, 3100]
 export const aid = (s) => s.factions.filter((f) => !f.annexed && f.trust >= 60).length * 90
 export const invasion = (s) => 800 + Math.min(4200, Math.floor(s.month / 12) * 280)
 export const defence = (s, power) =>
-  power + 180 * s.estates.ward + aid(s) + Math.min(800, s.roster.filter((d) => d.job === 'patrol').length * 45)
+  power + 180 * s.estates.ward + aid(s) + Math.min(800, s.roster.filter((d) => dutyOf(d) === 'patrol').length * 45)
 export function construction(s, k) {
   if (!estateKeys.includes(k) || s.estates[k] === 5 || s.jade < estateFee(s, k)) return false
   s.jade -= estateFee(s, k)
@@ -47,7 +48,7 @@ export function envoy(s, i) {
 export function battle(s, i, power, gather = false, random = Math.random) {
   if (!Number.isInteger(i) || i < 0 || i >= 6 || s.lastTrip === s.month) return
   const faction = s.factions[i]
-  if (faction && (faction.annexed || gather)) return
+  if ((faction && (faction.annexed || gather)) || (gather && i === 5)) return
   s.lastTrip = s.month
   const difficulty = gather ? 0 : opposing[i]
   const won = power >= difficulty
@@ -58,7 +59,7 @@ export function battle(s, i, power, gather = false, random = Math.random) {
     if (won && s.assault === i) s.assault = null
     if (won) s.warWins++
     else s.warLosses++
-    reward = won ? { jade: 400 + i * 300, fame: 120 + i * 60, ore: 5 + i } : { jade: -Math.min(s.jade, 90) }
+    reward = won ? { jade: 400 + i * 300, fame: 120 + i * 60, pill: 3 + i } : { jade: -Math.min(s.jade, 90) }
   } else {
     const zone = i - 3
     if (won && !gather) {
@@ -66,9 +67,9 @@ export function battle(s, i, power, gather = false, random = Math.random) {
       s.omen = { zone, id: s.party[Math.floor(random() * s.party.length)] }
     }
     reward = gather
-      ? [{ herb: 36 }, { jade: 70 }, { ore: 1 }][zone]
+      ? [{ herb: 36 }, { jade: 70 }][zone]
       : won
-        ? { ore: 2 + 2 * zone, herb: 20 + zone * 10, fame: 20 + zone * 15, pill: 1 + zone }
+        ? { herb: 20 + zone * 10, fame: 20 + zone * 15, pill: 1 + zone }
         : { herb: 6 }
   }
   for (const [k, delta] of Object.entries(reward)) s[k] += delta
@@ -133,6 +134,5 @@ export function secret(s, choice) {
   }
   if (s.scroll !== 1 || !['light', 'seal'].includes(choice)) return false
   s.secret = choice === 'light' ? 1 : 2
-  if (s.secret === 2) s.ore += 20
   return true
 }

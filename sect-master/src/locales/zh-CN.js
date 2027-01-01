@@ -554,7 +554,7 @@ export const tutorial = {
     ],
     [
       '新建筑建在哪里？',
-      '点「营造 → 百工营造」建造。建成的建筑会出现在山门图上，点建筑就能查看加成和扩建。窄屏可以左右滑动山门，也可点营造里的建筑图定位。',
+      '山门图上浅色带加号的是待建建筑，点开先看效果与造价，确认后才扣灵石。已建的牌子显示阶数，点开可以使用或扩建。窄屏左右滑动山门，也可在「营造 → 百工营造」里定位或隐藏待建建筑。',
     ],
     [
       '在哪里找弟子？',
@@ -724,10 +724,18 @@ export const journeyText = {
   changeTrip: '改派或召回',
   empty: '本月还没有弟子在外采材。',
   newEstate: '建造',
+  planned: '待建',
+  hidePlots: '隐藏待建',
+  showPlots: '显示待建',
+  afterBuild: '建成一阶后',
+  confirmBuild: '确认建造',
+  price: (n) => `建造需 ${n} 灵石`,
+  short: (n) => `还缺 ${n} 灵石`,
+  rest: (n) => `建成后余 ${n} 灵石`,
   locate: '山门定位',
   openEstate: (name) => `查看${name}`,
   estateBuilt: (name) => `${name}已建成，回山门可直接点开。`,
-  locateHint: '点已建的建筑图可查看加成、使用或在山门定位。',
+  locateHint: '加号表示待建，数字表示已建阶数。点图查看用途。',
   benefit: '当前加成',
   effects: {
     forge: (n) => `护心镜能淬炼至${tier(n)}，${n >= 2 ? '已解锁全部配方' : '可重铸，二阶解锁全部配方'}。`,

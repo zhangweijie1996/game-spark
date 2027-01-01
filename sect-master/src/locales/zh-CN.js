@@ -20,11 +20,11 @@ export const places = {
   hall: ['宗门大殿', '执掌宗门，安排门人。扩建可收更多弟子，十阶可容千人，每月多收 15 灵石。'],
   library: ['藏经阁', '向弟子传授心法。每次扩建，五门功法的研习上限各提高一重。'],
   furnace: ['炼丹房', '将灵草炼成破境丹。每级少耗 2 株灵草，突破成功率提高 2%。'],
-  arena: ['演武场', '弟子在此练剑。每级增加 5 点月修炼基础值，也可锻造佩剑。'],
+  arena: ['演武场', '弟子在此练剑。每级增加 5 点月修炼基础值，也可锻造兵器。'],
   garden: ['灵田', '每级额外收获 4 株灵草，每名采药弟子另加 4 株。'],
   gate: ['山门', '有缘人慕名而来。每级每月多收 5 灵石，每名经商弟子另多赚 6 灵石。'],
 }
-export const jobsText = { train: '修炼', farm: '采药', trade: '经商', patrol: '巡山' }
+export const jobsText = { train: '修炼', farm: '采药', trade: '经商', patrol: '巡山', outing: '采材' }
 export const books = {
   sword: ['青岚剑诀', '战力 +36'],
   growth: ['长生经', '每月修为 +6，采药基础 +2'],
@@ -32,7 +32,18 @@ export const books = {
   flame: ['焚天诀', '战力 +22，巡山基础声望 +2'],
   tide: ['沧澜经', '经商基础灵石 +8，突破率 +1%'],
 }
-export const item = { jade: '灵石', herb: '灵草', pill: '破境丹', fame: '声望', ore: '玄铁', xp: '修为' }
+export const item = {
+  jade: '灵石',
+  herb: '灵草',
+  pill: '破境丹',
+  fame: '声望',
+  ore: '玄铁',
+  ember: '炎晶',
+  timber: '灵木',
+  iceJade: '寒玉',
+  stardust: '星砂',
+  xp: '修为',
+}
 export const trials = [
   '山门试炼',
   '竹海伏妖',
@@ -95,7 +106,7 @@ export const season = (m) => ['春', '夏', '秋', '冬'][Math.floor(m / 3) % 4]
 export const realm = (d) => levels[Math.floor(d.rank / 3)] + ['初期', '中期', '后期'][d.rank % 3]
 export const tier = (l) => numerals[l - 1] + '阶'
 export const ui = {
-  opening: '顾长安修炼一个月即可突破。也可以先传授剑诀，再到演武场淬炼佩剑。',
+  opening: '顾长安修炼一个月即可突破。也可以先传授剑诀，再到演武场淬炼兵器。',
   finalHint: '最后一关需要剑法造诣。请扩建藏经阁，让三位出战弟子都学满青岚剑诀和磐石心法。',
   renown: (n) => `每满 100 声望，全宗每人每月多得 2 点修为，最多 40 点。当前加成 +${n}。`,
   sect: '青岚宗',
@@ -159,7 +170,7 @@ export const ui = {
   noLoss: '失败保留修为，下次成功率提高 20%。',
   learn: '传功',
   busyHint: '选择后每月自动执行，可随时更换。',
-  smith: '铸剑',
+  smith: '炼器',
   smithInfo: '每次淬炼战力 +26，最高五阶。',
   refine: '淬炼',
   skill: '功法',
@@ -277,13 +288,11 @@ export const v4 = {
   omenHint: '本月有效，每人至多延寿 30 年。',
   shortAmount: (n) =>
     n >= 1e8 ? `${Math.floor(n / 1e7) / 10}亿` : n >= 1e4 ? `${Math.floor(n / 1e3) / 10}万` : String(n),
-  newcomer(word, variant, slot) {
+  newcomer(word, variant, slot, root) {
     const name = surnames[word >> 10] + given[(word >> 5) & 31] + last[word & 31]
     return [
       name,
-      ['金灵根', '木灵根', '水灵根', '火灵根', '土灵根', '风灵根', '冰灵根', '雷灵根'][
-        Math.floor(variant / 7) % 8
-      ],
+      journeyText.roots[root],
       ['剑心澄明', '识草辨毒', '慧眼识宝', '铜筋铁骨'][slot],
       [
         '自海边盐镇而来，随身带着一只会指向故乡的罗盘。',
@@ -339,7 +348,7 @@ export const v4 = {
   tab: '宗门传承',
   nodes: ['桃源谷', '霜华剑阁', '赤焰堡', '碧幽竹海', '沉月古潭', '赤霄天隙', '本宗'],
   guardians: ['青藤灵蟒', '玄水苍龙', '赤霄真君'],
-  gathers: ['采药 · 灵草 +36', '寻宝 · 灵石 +70', '采矿 · 玄铁 +1'],
+  gathers: ['采药 · 灵草 +36', '寻宝 · 灵石 +70', '派弟子采玄铁'],
   descriptions: [
     '药谷的桃林四季常开。谷主愿与行医救人的同道互助。',
     '北境剑阁高悬云上，阁主从不向弱者低头。',
@@ -370,7 +379,7 @@ export const v4 = {
   used: '本月已远行，下月再来。',
   envoyUsed: '本月已遣使',
   mapHint: '每月可远行一次，另可遣使一次。战力不低于对方即可取胜。',
-  safe: '采集必成。挑战取胜可获玄铁和丹药，首胜另得古印。',
+  safe: '挑战可得灵草、丹药和声望，首胜另得古印。采材另派弟子，不占远行次数。',
   fragment: (n) => `古印 ${n} / 3`,
   cleared: (n) => `已胜 ${n} 次`,
   secretTitle: '云外遗书',
@@ -379,7 +388,7 @@ export const v4 = {
     '三枚古印合而为一，石匣里只有一封写给后世掌门的信。',
     '「我当年斩断天梯，是怕战火烧回人间。孩子，若你重开天路，可愿为凡人留一盏灯？」',
     '万家灯火照亮了新天梯。山下孩童也能听见讲道声，全宗每月修为 +15。',
-    '你以玄铁重铸封天剑。三界各安其境，得玄铁 20，出阵战力永久 +260。',
+    '你重铸封天剑。三界各安其境，弟子每次采材额外带回 1 份，出阵战力永久 +260。',
   ],
   open: '开匣',
   light: '为众生点灯',
@@ -387,9 +396,9 @@ export const v4 = {
   estate: {
     forge: ['炼器坊', '解锁配方与重铸，提升出炉品质和护心镜阶数上限。'],
     ward: ['护山大阵', '每阶守山战力 +180。'],
-    cave: ['洞天', '全宗每月修为 +3。'],
+    cave: ['洞天', '每阶使全宗弟子每月修为 +3。'],
     beast: ['灵兽园', '可多驯一阶灵兽，每阶出战 +45。'],
-    shrine: ['祖师祠', '每位前掌门为全宗提供每月修为 +2，最多五位。'],
+    shrine: ['祖师祠', '每阶按前掌门人数增加月修为，每位 +2，最多计五位。'],
     array: ['阵法台', '每阶出战战力 +50。'],
   },
   trainPet: '驯养',
@@ -398,7 +407,7 @@ export const v4 = {
   notBuilt: '未建',
   craft: '炼制',
   relic: (n) => `护心镜 · ${n} 阶`,
-  craftHint: '先建炼器坊，去江湖秘境采集玄铁。',
+  craftHint: '先建炼器坊，再派弟子到玄铁岭采材。',
   ascendHint: '飞升后永久离山，门下三人阵战力 +50，最多 +500。掌门飞升将触发传位。',
   ascendNeed: '打通十关且修至飞升后期即可飞升。',
   ascendGo: '叩开天门',
@@ -531,10 +540,22 @@ export const tutorial = {
   skipped: '已收起引导，点右上角「教程」可重新开启。',
   cleared: '已通过山门试炼',
   success: '首战告捷，入门四步完成！',
-  nextGoal: '奖励已入库。接下来可以去山门招人，或点「江湖」探索碧幽竹海，收集玄铁。',
+  nextGoal: '奖励已入库。接下来可以去山门招人，或到「历练 → 外出采材」派弟子带回炼器材料。',
   after: '在「弟子」中点「一键突破」，也能开启「全宗自动突破」。',
   more: '掌门常见问题',
   tips: [
+    [
+      '如何派弟子带回炼材？',
+      '点「历练 → 外出采材」，选炼材，再派弟子。每人每月只去一处，本月暂停原差事，仍可出阵。月底入库，下月自动复职。点「在外」可改派或召回，下月也可点「再派一次」。每月一处丰产，多得 1 份。',
+    ],
+    [
+      '灵根怎么用？',
+      '每种灵根擅采一种材料，多带回 1 份。装备契合的兵器还能增强器型效果。比如裴烈是火灵根，采炎晶多得 1 份，佩重刀时器型战力从 +24 提高到 +40。点弟子看自己的搭配。',
+    ],
+    [
+      '新建筑建在哪里？',
+      '点「营造 → 百工营造」建造。建成的建筑会出现在山门图上，点建筑就能查看加成和扩建。窄屏可以左右滑动山门，也可点营造里的建筑图定位。',
+    ],
     [
       '在哪里找弟子？',
       '点右侧「名录」展开头像，每页三人。底部「弟子」按当前差事分组。点山里的小人可以直接看同组弟子。查看详情后点左上角返回，名册会留在刚才的位置。',
@@ -545,7 +566,7 @@ export const tutorial = {
     ],
     [
       '每个月要做什么？',
-      '点底部「弟子」，选人分工。修炼涨修为，采药得灵草，经商赚灵石，巡山挣声望。分工一直有效，点「结束本月」才会过一个月。',
+      '点底部「弟子」，选人分工。修炼涨修为，采药得灵草，经商赚灵石，巡山挣声望。常驻差事会延续。外出采材只占一个月，月底自动复职。',
     ],
     [
       '破境丹不够怎么办？',
@@ -557,15 +578,15 @@ export const tutorial = {
     ],
     [
       '打不过试炼怎么办？',
-      '先提升出战的三人。去藏经阁学青岚剑诀，去演武场淬炼佩剑。布阵时前阵看根骨，中阵看悟性，后阵看气运。每月只能试炼一次。',
+      '先提升出战的三人。去藏经阁学青岚剑诀，去演武场淬炼兵器。布阵时前阵看根骨，中阵看悟性，后阵看气运。每月只能试炼一次。',
     ],
     [
       '江湖和历练有什么区别？',
-      '历练是十关主线。江湖每月还能远行一次，打秘境得玄铁，首胜得古印。集齐三枚后点地图中央的本宗。收到战书先送礼或加固护山大阵。',
+      '历练是十关主线。江湖每月还能远行一次，打秘境得丹药，首胜得古印。集齐三枚后点地图中央的本宗。收到战书先送礼或加固护山大阵。',
     ],
     [
       '第一件法器怎么炼？',
-      '从「名录」或「弟子」选人，再点「炼器」，花 75 灵石就能炼青锋剑。护心镜需要先去「营造 → 百工营造」建炼器坊。江湖的赤霄天隙可采 1 玄铁，打赢碧幽竹海可得 2 玄铁。',
+      '选弟子，点「炼器」，先选剑、刀、枪、弓、扇，再点配方看材料和效果。第一把青锋剑只需 75 灵石。炼护心镜或换兵器前，先到「营造 → 百工营造」建炼器坊。',
     ],
     [
       '淬炼和重铸怎么选？',
@@ -589,7 +610,7 @@ export const tutorial = {
     ],
     [
       '人太多怎么管？',
-      '在「弟子」里选好差事或筛选条件，点「统一分工」或「一键突破」，会处理所有匹配的页。月末结算也可一键突破。打开「全宗自动突破」后，每月会给全宗按需炼丹、稳固突破。',
+      '在「弟子」里选好差事或筛选条件，点「统一分工」或「一键突破」，会处理所有匹配的页。统一分工会跳过外出采材的弟子。月末结算也可一键突破。打开「全宗自动突破」后，每月会给全宗按需炼丹、稳固突破。',
     ],
     [
       '弟子会老吗？怎么飞升？',
@@ -633,6 +654,99 @@ export const tutorial = {
   },
 }
 
+export const journeyText = {
+  roots: {
+    metal: '金灵根',
+    wood: '木灵根',
+    water: '水灵根',
+    fire: '火灵根',
+    earth: '土灵根',
+    wind: '风灵根',
+    ice: '冰灵根',
+    thunder: '雷灵根',
+  },
+  forms: { sword: '灵剑', saber: '重刀', spear: '长枪', bow: '灵弓', fan: '法扇' },
+  sites: { ore: '玄铁岭', ember: '赤焰谷', timber: '青藤林', iceJade: '寒玉潭', stardust: '落星原' },
+  uses: {
+    ore: '炼剑、护心镜与驯养灵鹿',
+    ember: '重刀主材',
+    timber: '灵弓主材',
+    iceJade: '法扇主材',
+    stardust: '长枪主材',
+  },
+  stat: { practice: '修炼', power: '战力', vanguard: '前阵', gather: '采材', chance: '突破' },
+  units: {
+    practice: '修炼时每月修为',
+    power: '自身战力',
+    vanguard: '站前阵时全队战力',
+    gather: '每次采材数量',
+    chance: '突破率',
+  },
+  pickForm: '选择兵器',
+  fav: '契合',
+  active: '已契合',
+  wearing: (form) => `佩${form}后`,
+  origin: (root, material, form) => `${root} · 采${material} +1 · 宜用${form}`,
+  rootGain: (root, from, to) => `${root}契合 · ${from} → ${to}`,
+  formDescription: (name, stat, n) => `${name} · ${stat} +${n}`,
+  owned: '炼材库存',
+  lack: (material, count) => `缺${material} ${count} · 去采材`,
+  coming: (n) => `月底 +${n}`,
+  bounty: '丰产',
+  skip: (job, item, n) => `暂停${job} · ${item} −${n}`,
+  practice: (n) => `外出采材 · 修为 +${n}`,
+  go: '外出采材',
+  tripHelp: '点选材料，再派弟子。暂停原差事，月底带回材料，下月自动复职。仍可出阵。',
+  forecast: (count, rich) => (count ? `${count} 人在外 · 月底归山` : `本月${rich}丰产 · 每人多得 1 份`),
+  totalOut: (n) => `在外 ${n}`,
+  quarry: (site, material) => `${site} · 采${material}`,
+  base: (n) => `每人 ${n} 份`,
+  rich: (n) => `丰产 +${n}`,
+  affinity: (n) => `灵根 +${n}`,
+  ranged: (n) => `灵弓 +${n}`,
+  sealBonus: (n) => `封天剑 +${n}`,
+  lastCrew: (names, n) => `上月 · ${names.join('、')}${n > 3 ? '等 ' + n + ' 人' : ''}`,
+  repeat: '再派一次',
+  repeated: (n) => `沿用上月路线，已派出 ${n} 人。`,
+  crew: '全宗',
+  dispatch: '派出',
+  redirect: '改派',
+  recall: '召回',
+  shift: (job) => `下月恢复${job}`,
+  toSite: (name) => `采${name}`,
+  current: (material, total) => `采${material} +${total}`,
+  sent: (name, site, material, n) => `${name}前往${site}，月底带回${material} ${n} 份。`,
+  recalled: (name, job) => `${name}已回山，继续${job}。`,
+  backHome: (n) => `${n} 人采材归来 · 已恢复原差事`,
+  details: (name, material, count) => `${name} · ${material} +${count}`,
+  paused: '外出弟子保留原差事，统一分工会跳过他们。',
+  endTrip: '召回后可更换差事。',
+  changeTrip: '改派或召回',
+  empty: '本月还没有弟子在外采材。',
+  newEstate: '建造',
+  locate: '山门定位',
+  openEstate: (name) => `查看${name}`,
+  estateBuilt: (name) => `${name}已建成，回山门可直接点开。`,
+  locateHint: '点已建的建筑图可查看加成、使用或在山门定位。',
+  benefit: '当前加成',
+  effects: {
+    forge: (n) => `护心镜能淬炼至${tier(n)}，${n >= 2 ? '已解锁全部配方' : '可重铸，二阶解锁全部配方'}。`,
+    ward: (n) => `守山战力 +${180 * n}`,
+    cave: (n) => `每位弟子月修为 +${3 * n}`,
+    beast: (n, level) => `灵鹿 ${level} / ${n} 阶，出阵战力 +${45 * level}`,
+    shrine: (n, ancestors) => `前掌门 ${ancestors} 位，每位弟子月修为 +${2 * n * Math.min(ancestors, 5)}`,
+    array: (n) => `出阵战力 +${50 * n}`,
+  },
+  legacy: '传承',
+  recallBefore: '飞升前请先召回采材弟子。',
+  newSite: (n) => `山门已建 · ${n}/6`,
+  toGather: '去采材',
+  crewSearch: '按弟子姓名查找',
+  gatherLabel: '采材路线',
+  gatherHint: '选材料，再点派出',
+  expectedStock: '绿色加号为月底入库量',
+}
+
 export const studio = {
   routes: {
     foundry: '炼器坊',
@@ -640,10 +754,11 @@ export const studio = {
     manual: '功法研习',
     manualOrder: '传功确认',
     tactics: '五行配阵',
+    outings: '外出采材',
   },
   smith: '炼器',
-  slots: { weapon: '灵剑', charm: '护心镜' },
-  slotHint: { weapon: '青锋剑只需 75 灵石', charm: '用玄铁炼制第一面镜' },
+  slots: { weapon: '兵器', charm: '护心镜' },
+  slotHint: { weapon: '先选兵器，下方可查配方与材料', charm: '用玄铁炼制第一面镜' },
   empty: '尚未装备',
   newItem: '新炼成',
   worn: '已装备',
@@ -652,6 +767,18 @@ export const studio = {
     breeze: '青锋剑',
     frost: '寒渊剑',
     phoenix: '赤霄剑',
+    blaze: '赤焰刀',
+    hellfire: '镇岳刀',
+    sunset: '落日斩',
+    pike: '点星枪',
+    comet: '逐月枪',
+    thunder: '九霄雷枪',
+    elm: '青藤弓',
+    hawk: '猎风弓',
+    aurora: '碧落弓',
+    ripple: '涟漪扇',
+    cloud: '流云扇',
+    blizzard: '千雪扇',
     bronze: '鎏金镜',
     lotus: '青莲镜',
     moon: '星月镜',
@@ -684,7 +811,7 @@ export const studio = {
   costHead: '消耗 / 持有',
   blueprints: '炼器配方',
   inspect: '点配方查看概率和用料',
-  mine: '去采矿',
+  mine: '外出采材',
   expand: '扩建炼器坊',
   build: '建炼器坊',
   craft: '炼制',
@@ -731,7 +858,8 @@ export const studio = {
   learned: (name, book, grade) => `${name}将《${book}》升至${grade}`,
   gradeTip: '一重可升玄阶，三重可升地阶，五重可升天阶。升品会增强已学的每一重。',
   repLoss: (n) => `消耗声望后，全宗每人月修为加成将减少 ${n} 点。`,
-  powerDiff: '换装战力变化',
+  powerDiff: '个人战力变化',
+  activeSpear: (n) => `长枪另计前阵战力 ${n}`,
   before: '当前',
   powers: '功法加成',
   relation: (el, ally, weak, vulnerable) => `${el}生${ally}，${el}克${weak}，受${vulnerable}克制`,
@@ -754,5 +882,5 @@ export const studio = {
   flow: '生',
   beat: '克',
   changeManual: '点阵位可换主修，下方数字是换好后的全队战力。',
-  source: '玄铁可在赤霄天隙采集，也能在碧幽竹海挑战青藤灵蟒获得。',
+  source: '点炼材派人采集，月底入库。兵器可跨器型重铸，保留阶数。',
 }

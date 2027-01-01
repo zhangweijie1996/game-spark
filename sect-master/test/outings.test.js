@@ -22,7 +22,7 @@ import { haul, richSite, dispatch, recall, repeatCrew, outingPlan } from '../src
 import { gearOrder, forms, formOf, formEffect, smith, choosePiece, recipes } from '../src/artifice.js'
 import { defence, construction, battle } from '../src/jianghu.js'
 import { rosterOptions, rosterResults, rosterSheet, mountainDuties } from '../src/roster.js'
-import { mapEstates, estateSheet } from '../src/estates.js'
+import { mapEstates, estateSheet, workshopList } from '../src/estates.js'
 import { candidates, journeySheet, travelOptions, stockRow, tripRecap, rootPanel } from '../src/journeys.js'
 import { foundry, smithSheet } from '../src/studio.js'
 import { firstTrialLesson } from '../src/tutorial.js'
@@ -362,7 +362,7 @@ test('old iron, old swords and built estates survive migration, malformed invent
   assert.equal(s.ore, 73)
   assert.equal(s.iceJade, 0)
   assert.equal(formOf(s.roster[0]), 'sword')
-  assert.equal(mapEstates(s), '')
+  assert.equal(mapEstates(s, undefined, true), '')
   for (const k of materials)
     for (const bad of [-1, 1.2, '5', null, 1e11]) {
       assert.throws(() => reload({ ...s, [k]: bad }))
@@ -386,6 +386,34 @@ test('old iron, old swords and built estates survive migration, malformed invent
     assert.ok(!html.includes('undefined'))
   }
   assert.equal((mapEstates(s).match(/class="estate-pin"/g) ?? []).length, 6)
+})
+
+test('a new sect can preview all six plots without paying, hide only plots and reveal a built landmark', () => {
+  const s = newGame()
+  const before = structuredClone(s)
+  const map = mapEstates(s)
+  assert.equal((map.match(/estate-pin planned/g) ?? []).length, 6)
+  for (const k of estateKeys) {
+    assert.ok(map.includes(v.estate[k][0] + ' ' + x.planned))
+    const preview = estateSheet(s, s.roster[0], k)
+    assert.ok(preview.includes(x.price(180)))
+    assert.ok(preview.includes(x.rest(180)))
+    assert.ok(preview.includes(x.confirmBuild))
+    assert.ok(!preview.includes('undefined'))
+  }
+  assert.ok(workshopList(s).includes(x.hidePlots))
+  assert.ok(workshopList(s, true).includes(x.showPlots))
+  assert.deepEqual(s, before)
+  assert.ok(construction(s, 'cave'))
+  assert.equal(s.jade, 180)
+  assert.equal((mapEstates(s).match(/estate-pin planned/g) ?? []).length, 5)
+  const built = mapEstates(reload(s), undefined, true)
+  assert.equal((built.match(/class="estate-pin"/g) ?? []).length, 1)
+  assert.ok(built.includes(v.estate.cave[0] + ' ' + tier(1)))
+  s.jade = 100
+  assert.ok(estateSheet(s, s.roster[0], 'forge').includes(x.short(80)))
+  assert.equal(construction(s, 'forge'), false)
+  assert.equal(s.jade, 100)
 })
 
 test('a thousand disciples can be paged, searched and filtered; preview, shipment totals and saved stock agree', () => {

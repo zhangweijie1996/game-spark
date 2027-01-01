@@ -214,7 +214,7 @@ test('both links and each duel add to the preview; promotion scales the effects,
   assert.ok(trial(game).won)
 })
 
-test('the map uses its own opponent; preview, fight and saved encounter agree without changing gathering', () => {
+test('the map uses its own opponent; preview, fight and saved encounter agree and no longer grant instant ore', () => {
   const s = newGame()
   s.stage = 3 // fire in trials, wood in the bamboo grove
   teach(s, ['sword', 'growth', 'flame'])
@@ -226,13 +226,15 @@ test('the map uses its own opponent; preview, fight and saved encounter agree wi
   assert.equal(fight.power, map.total)
   assert.deepEqual(fight.formation, map)
   assert.equal(fight.won, true)
-  assert.equal(s.ore, 2)
+  assert.equal(s.ore, 0)
   assert.equal(expedition(s, 3), undefined)
   assert.deepEqual(s, reload(s))
   s.month++
-  const gathered = expedition(s, 5, true)
+  assert.equal(expedition(s, 5, true), undefined)
+  assert.equal(s.ore, 0)
+  const gathered = expedition(s, 3, true)
   assert.equal(gathered.formation, undefined)
-  assert.deepEqual(gathered.reward, { ore: 1 })
+  assert.deepEqual(gathered.reward, { herb: 36 })
   assert.equal(worldBook(6), null)
   assert.equal(trialBook(10), null)
 })

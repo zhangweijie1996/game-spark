@@ -21,7 +21,16 @@ const reload = (s) => readSave(JSON.stringify(s))
 const loaded = () => {
   const s = newGame()
   s.estates.forge = 5
-  Object.assign(s, { jade: 5000, herb: 200, ore: 100, pill: 20 })
+  Object.assign(s, {
+    jade: 5000,
+    herb: 200,
+    ore: 100,
+    timber: 100,
+    iceJade: 100,
+    ember: 100,
+    stardust: 100,
+    pill: 20,
+  })
   return s
 }
 const zero = () => 0
@@ -58,8 +67,8 @@ test('no workshop needed for a first sword; locked recipes, cancelled previews a
   assert.equal(s.jade, 105)
 })
 
-test('all six recipes pay exact ingredients, apply their fixed effect and roll a piece in the correct slot', () => {
-  assert.equal(Object.keys(recipes).length, 6)
+test('all eighteen recipes pay exact ingredients, apply their fixed effect and roll a piece in the correct slot', () => {
+  assert.equal(Object.keys(recipes).length, 18)
   for (const [id, { cost, slot, gift }] of Object.entries(recipes)) {
     const s = loaded(),
       d = s.roster[0],
@@ -72,11 +81,12 @@ test('all six recipes pay exact ingredients, apply their fixed effect and roll a
       s[resource] = before[resource]
     }
     assert.ok(smith(s, d, gearOrder(s, d, id), zero))
-    for (const k of ['jade', 'herb', 'ore', 'pill']) assert.equal(s[k], before[k] - (cost[k] || 0))
+    for (const k of ['jade', 'herb', 'ore', 'pill', 'timber', 'ember', 'iceJade', 'stardust'])
+      assert.equal(s[k], before[k] - (cost[k] || 0))
     const piece = equipped(d, slot)
     assert.deepEqual(piece, { recipe: id, quality: 0, traits: [['power', 5]] })
     assert.equal(d[slot], 1)
-    if (gift) assert.equal(gearBonus(d, gift[0]), gift[1] + (gift[0] === 'power' ? 5 : 0))
+    if (gift) assert.equal(itemBonus(piece, gift[0]), gift[1] + (gift[0] === 'power' ? 5 : 0))
     assert.deepEqual(s, reload(s))
   }
 })
@@ -228,7 +238,8 @@ test('both equipment slots feed the real monthly jobs, strength and breakthrough
   assert.equal(itemBonus(d.gear.weapon, 'power'), 65)
   assert.equal(strength(d) - strength(before), 26 + 58 + 80 + 25)
   assert.equal(chance(s, d) - chance(s, before), 5)
-  assert.equal(harvest(s, d).xp - harvest(s, before).xp, 9)
+  // Frost adds 4, the trait adds 5 and the metal root makes sword practice grant 10.
+  assert.equal(harvest(s, d).xp - harvest(s, before).xp, 19)
   for (const [job, key, delta] of [
     ['farm', 'herb', 11],
     ['trade', 'jade', 11],

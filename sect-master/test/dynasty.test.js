@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { dispatch } from '../src/outings.js'
 import assert from 'node:assert/strict'
 import {
   newGame,
@@ -183,9 +184,12 @@ test('an unanswered invasion resolves once, defence can win or lose, and wages n
 test('all three seals require victories, mutually exclusive endings pay once, equipment and beast have caps', () => {
   const s = newGame()
   assert.equal(secret(s, 'open'), false)
-  battle(s, 5, 0, true)
+  assert.equal(battle(s, 5, 0, true), undefined)
+  assert.ok(dispatch(s, s.roster[0], 'ore'))
+  assert.equal(s.ore, 0)
   assert.deepEqual(s.visits, [0, 0, 0])
   pass(s)
+  assert.equal(s.ore, 4)
   assert.ok(!battle(s, 3, 1).won)
   for (let i = 3; i <= 5; i++) {
     pass(s)
@@ -195,7 +199,12 @@ test('all three seals require victories, mutually exclusive endings pay once, eq
   const other = reload(s)
   assert.ok(secret(s, 'light'))
   assert.ok(secret(other, 'seal'))
-  assert.equal(other.ore - s.ore, 20)
+  assert.equal(other.ore, s.ore)
+  assert.ok(dispatch(s, s.roster[0], 'ore'))
+  assert.ok(dispatch(other, other.roster[0], 'ore'))
+  pass(s)
+  pass(other)
+  assert.equal(other.ore - s.ore, 1)
   assert.equal(secret(s, 'seal'), false)
   assert.equal(partyPower(other, other.party) - partyPower(s, s.party), 260)
   assert.ok(construction(s, 'forge'))
